@@ -5,7 +5,7 @@ import { media } from "./client/source.js";
 
 // Each row builds a different installable Workbench, never a switch inside a shared app.
 const readers = {
-  csv: { title:"CSV / TSV", titleZh:"表格", ext:["csv","tsv"], module:"tables", render:"viewTable", deps:["papaparse"] },
+  csv: { title:"CSV / TSV table", titleZh:"CSV / TSV 表格", ext:["csv","tsv"], module:"tables", render:"viewTable", deps:["papaparse"] },
   pictures: { title:"Image comparison", titleZh:"截图对照", ext:["png","jpg","jpeg","webp"], module:"pictures", render:"viewPicture", input:"image", deps:["idb-keyval"] },
   workbook: { title:"Workbook", titleZh:"工作簿", ext:["xlsx","xls","ods"], module:"workbook", render:"viewWorkbook", deps:["@e965/xlsx","fflate","papaparse"] },
   docx: { title:"Word document", titleZh:"文档", ext:["docx"], module:"documents", render:"viewWord", deps:["mammoth","dompurify","fflate"] },
