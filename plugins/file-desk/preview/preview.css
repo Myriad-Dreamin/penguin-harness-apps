@@ -12,11 +12,14 @@ body.preview {
 .preview #tools,.preview footer { padding:.375rem 0;gap:.375rem }
 .preview #tools { padding-top:0 }
 .preview footer { padding-bottom:0 }
+.preview .info { display:grid; flex:1 1 9rem; overflow-wrap:anywhere }
+.preview .actions { margin-left:auto; display:flex; flex-wrap:wrap; gap:.375rem; justify-content:end }
+.preview .actions button { flex:none }
 .preview #stage { background:transparent }
 .preview button,.preview input,.preview select,.preview textarea {
   padding:.25rem .5rem; min-height:1.875rem; font-size:.8125rem; line-height:1.4;
 }
-.preview .line textarea { height:1.875rem; min-width:0 }
+.preview .line textarea { height:1.875rem; min-width:0; resize:none }
 .preview .line b { font-size:.8125rem }
 .preview #quote { color:var(--teal); font-weight:550 }
 .preview .grid { font-size:.8125rem; table-layout:auto }

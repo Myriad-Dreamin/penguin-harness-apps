@@ -10,11 +10,13 @@ export function preview(read, input = "bytes") {
   window.addEventListener("pagehide", () => controller.abort(), { once: true });
   const stage = byId("stage"), tools = byId("tools");
   const quote = byId("quote"), output = byId("download"), fallback = byId("citation");
+  let resetLabel;
   const status = text => { byId("state").textContent = text; };
   const warn = text => { byId("problem").textContent = text; };
 
   sdk.onFileContext(async context => {
     try {
+      const copyLabel = zh("复制引用","Copy reference");
       const source = workspace({ ...context, readOnly: true }, sdk);
       const key = "place:" + source.key;
       let spot = {};
@@ -32,25 +34,22 @@ export function preview(read, input = "bytes") {
           output.textContent = label || "";
           output.onclick = download || null;
           quote.hidden = !reference;
-          quote.textContent = source.cite ? zh("引用到对话","Cite in chat") : zh("复制引用","Copy reference");
+          quote.textContent = copyLabel;
           quote.onclick = async () => {
             const ref = reference();
             if (!ref) return;
-            if (source.cite) {
-              source.cite(ref);
-              return status(zh("已放入输入框，尚未发送","Added to composer, not sent"));
-            }
             const text = "@" + source.path + ref.anchor + (ref.excerpt ? "\n" + ref.excerpt.slice(0,3000) : "");
             try {
               await navigator.clipboard.writeText(text);
-              status(zh("已复制引用","Reference copied"));
+              clearTimeout(resetLabel);
+              quote.textContent = zh("复制成功","Copied");
+              resetLabel = setTimeout(() => { quote.textContent = copyLabel; }, 1400);
             } catch {
               fallback.value = text;
-              fallback.ariaLabel = quote.textContent;
+              fallback.ariaLabel = zh("请复制选中的引用","Copy the selected reference");
               fallback.hidden = false;
               fallback.select();
               fallback.onblur = () => { fallback.hidden = true; };
-              status(zh("请复制选中的引用","Copy the selected reference"));
             }
           };
         }

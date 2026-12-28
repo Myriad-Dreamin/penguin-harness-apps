@@ -11,7 +11,7 @@ export function viewTable(view, bytes, book) {
   let model = book ? book.read(sheet.value) : delimited(bytes,source.ext);
   const grid = el("table","",{className:"grid",role:"grid"});
   const ref = el("b"), bar = el("div","",{className:"line"});
-  const field = el("textarea","",{ariaLabel:zh("单元格内容","Cell value"),readOnly:!editable,spellcheck:false});
+  const field = el("textarea","",{readOnly:!editable,spellcheck:false});
   const search = el("input","",{type:"search",placeholder:zh("查找","Find"),ariaLabel:zh("查找单元格","Find cell")});
   let r=0, c=0, anchor=null, block="", focusCell;
   const { spot }=view;
@@ -77,6 +77,7 @@ export function viewTable(view, bytes, book) {
     }
     ref.textContent = label;
     field.value = model.get(r,c);
+    field.ariaLabel = zh("单元格内容","Cell value");
     field.readOnly = !editable || !!anchor || !!view.saving;
     prev.disabled=first===0;
     next.disabled=last===model.height;
@@ -85,17 +86,18 @@ export function viewTable(view, bytes, book) {
     leftCols.hidden=rightCols.hidden=model.width<=24;
     leftCols.disabled=start===0;
     rightCols.disabled=end===model.width;
-    let summary = model.height + zh(" 行 × "," rows × ")+model.width+zh(" 列"," cols");
+    const summary = model.height + zh(" 行 × "," rows × ")+model.width+zh(" 列"," cols");
     if (anchor) {
       let sum=0,count=0;
       for (let y=top;y<=bottom;y++) for(let x=left;x<=right;x++) {
         const text=model.get(y,x).trim();
         if (text && Number.isFinite(Number(text))) { sum+=Number(text);count++; }
       }
-      summary=label+" · "+zh("已选 ","Selected ")+((bottom-top+1)*(right-left+1));
-      if (count) summary+=zh(" · 合计 "," · Sum ")+Number(sum.toPrecision(12));
-    } else summary+=editable?zh(" · Shift 点选区域"," · Shift-click for range"):zh(" · 只读"," · Read only");
-    view.detail(summary);
+      field.ariaLabel = zh("选区统计","Selection");
+      field.value = zh("已选 ","Selected ")+((bottom-top+1)*(right-left+1))+zh(" 格"," cells");
+      if (count) field.value += zh(" · 合计 "," · Sum ")+Number(sum.toPrecision(12));
+    }
+    view.detail(summary + (anchor ? "" : zh(" · Shift 点选区域"," · Shift-click for range")));
   }
   const leftCols=action("←",()=>select(r,c-24)), rightCols=action("→",()=>select(r,c+24));
   leftCols.title=zh("前 24 列","Previous columns");
@@ -118,7 +120,7 @@ export function viewTable(view, bytes, book) {
       if (model.get(y,x).toLocaleLowerCase().includes(term)) {
         select(y,x);
         search.focus();
-        view.status(address(r,c));
+        view.status("");
         return;
       }
     }

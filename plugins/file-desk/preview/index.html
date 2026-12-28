@@ -15,10 +15,14 @@
 <textarea id="citation" readonly hidden rows="4"></textarea>
 <main id="stage"></main>
 <footer>
-  <span id="detail"></span>
-  <span id="state" role="status"></span>
-  <button id="download" hidden></button>
-  <button id="quote" hidden></button>
+  <div class="info">
+    <span id="detail"></span>
+    <span id="state" role="status"></span>
+  </div>
+  <div class="actions">
+    <button id="download" hidden></button>
+    <button id="quote" aria-live="polite" hidden></button>
+  </div>
 </footer>
 </body>
 </html>
