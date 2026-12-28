@@ -40,7 +40,8 @@ function searchBox(tools,run) {
   input.onkeydown=e=>{if(e.key==="Enter") button.click();};
   tools.append(input,button);
 }
-async function word(view,bytes) {
+export async function viewWord(view,bytes) {
+  checkArchive(bytes);
   await Promise.all([library("mammoth"),library("purify")]);
   const types = new Set(["image/png","image/jpeg","image/webp","image/gif"]);
   const doc=await mammoth.convertToHtml({arrayBuffer:bytes.buffer},{
@@ -99,6 +100,7 @@ async function pdf(bytes,signal) {
 }
 
 async function slides(bytes,signal) {
+  checkArchive(bytes);
   await library("pptx");
   signal.throwIfAborted();
   const {slides,css,width,height}=await PPTX.renderToHtml(bytes.buffer);
@@ -131,12 +133,19 @@ async function slides(bytes,signal) {
     }
   };
 }
-export async function viewDocument(view,bytes) {
+export function viewDocument(view,bytes) {
+  if (view.source.ext==="docx") return viewWord(view,bytes);
+  return view.source.ext==="pdf" ? viewPDF(view,bytes) : viewSlides(view,bytes);
+}
+
+export async function viewPDF(view,bytes) {
+  return paged(view,await pdf(bytes,view.signal),true);
+}
+export async function viewSlides(view,bytes) {
+  return paged(view,await slides(bytes,view.signal),false);
+}
+function paged(view,doc,isPDF) {
   const {source,signal,tools}=view;
-  if (source.ext!=="pdf") checkArchive(bytes);
-  if (source.ext==="docx") return word(view,bytes);
-  const isPDF=source.ext==="pdf";
-  const doc=await (isPDF?pdf:slides)(bytes,signal);
   signal.throwIfAborted();
   const text=el("p"), transcript=el("details","",{className:"transcript"});
   transcript.append(el("summary",zh("本页文字","Page text")),text);

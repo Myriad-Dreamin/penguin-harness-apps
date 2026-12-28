@@ -1,32 +1,10 @@
-import { action, el, zh, download, stem, library } from "./tools.js";
-import { checkArchive } from "./archive.js";
-import { checkGrid, column, delimited, exportSheet } from "./sheet.js";
+import { action, el, zh, download, stem } from "./tools.js";
+import { column, delimited } from "./sheet.js";
 
-async function workbook(bytes, ext) {
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) checkArchive(bytes);
-  else if (ext !== "xls" || bytes[0] !== 0xd0 || bytes[1] !== 0xcf) {
-    throw Error(zh("此工作簿格式不匹配。","This file is not a supported workbook."));
-  }
-  await library("xlsx");
-  const book = XLSX.read(bytes, {type:"array",cellHTML:false,cellFormula:false,cellStyles:false});
-  const names = book.SheetNames.filter((_, i) => !book.Workbook?.Sheets?.[i]?.Hidden);
-  if (!names.length) throw Error(zh("没有可见工作表。","No visible sheets."));
-  return { names, read(name) {
-    const ws = book.Sheets[name];
-    const end = XLSX.utils.decode_range(ws["!ref"] || "A1").e;
-    const width = end.c+1, height = end.r+1;
-    checkGrid(height,width);
-    const rows = XLSX.utils.sheet_to_json(ws, {header:1,raw:false,range:{s:{r:0,c:0},e:end},defval:""});
-    return { width, height, get:(r,c) => String(rows[r]?.[c] ?? ""), export:() => exportSheet(rows) };
-  }};
-}
-
-export async function viewTable(view,bytes) {
+export function viewTable(view, bytes, book) {
   const { source, signal, tools, stage } = view;
-  const isText = ["csv","tsv"].includes(source.ext);
-  const book = isText ? null : await workbook(bytes, source.ext);
   signal.throwIfAborted();
-  const editable = isText && (!source.key || source.save);
+  const editable = !book && (!source.key || source.save);
   const sheet = el("select","",{ariaLabel:zh("工作表","Sheet")});
   for (const name of book?.names || []) sheet.add(new Option(name,name));
   if (book && Number.isInteger(view.spot.tab) && book.names[view.spot.tab]) sheet.selectedIndex=view.spot.tab;
@@ -122,13 +100,13 @@ export async function viewTable(view,bytes) {
   const leftCols=action("←",()=>select(r,c-24)), rightCols=action("→",()=>select(r,c+24));
   leftCols.title=zh("前 24 列","Previous columns");
   rightCols.title=zh("后 24 列","Next columns");
-  function select(y,x,extend=false) {
+  function select(y,x,extend=false,focus=true) {
     anchor=extend?(anchor || [r,c]):null;
     r=Math.min(model.height-1,Math.max(y,0));
     c=Math.min(model.width-1,Math.max(x,0));
-    view.remember({tab:sheet.selectedIndex,r,c});
+    view.remember({tab:sheet.selectedIndex,r,c,anchor});
     render();
-    focusCell.focus({preventScroll:true});
+    if (focus) focusCell.focus({preventScroll:true});
     focusCell.scrollIntoView({block:"nearest",inline:"nearest"});
   }
   function find() {
@@ -232,6 +210,9 @@ export async function viewTable(view,bytes) {
     }
   }
   if (Number.isInteger(spot.r) && Number.isInteger(spot.c)) {
-    select(spot.r,spot.c);
+    const [y,x] = Array.isArray(spot.anchor) ? spot.anchor : [];
+    if (Number.isInteger(y) && y >= 0 && y < model.height &&
+        Number.isInteger(x) && x >= 0 && x < model.width) anchor = [y,x];
+    select(spot.r, spot.c, !!anchor, false);
   } else render();
 }

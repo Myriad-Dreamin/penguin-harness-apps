@@ -5,6 +5,7 @@ import { pictureTypes, viewPicture, resumePicture } from "./pictures.js";
 import { byId, zh, extension } from "./tools.js";
 import { workspace, device, maxSize, tooLarge, media } from "./source.js";
 import { viewTable } from "./tables.js";
+import { viewWorkbook } from "./workbook.js";
 import { viewDocument } from "./documents.js";
 import { viewMedia } from "./media.js";
 
@@ -239,7 +240,8 @@ async function openFile(source, previous) {
     if (pictureTypes.has(source.ext)) return await viewPicture(view,blob,previous,openLocal);
     const bytes = new Uint8Array(await blob.arrayBuffer());
     signal.throwIfAborted();
-    if (["csv","tsv","xlsx","xls","ods"].includes(source.ext)) await viewTable(view,bytes);
+    if (["csv","tsv"].includes(source.ext)) viewTable(view,bytes);
+    else if (["xlsx","xls","ods"].includes(source.ext)) await viewWorkbook(view,bytes);
     else await viewDocument(view,bytes);
   } catch (error) {
     if (signal.aborted) return;
