@@ -10,10 +10,6 @@
       "contributes": {
         "WebModule.sessionTabs": [{
           "id": "file-desk.main", "key": "main", "title": "File Desk", "titleZh": "文件台",
-          "readExtensions": [
-            "png","jpg","jpeg","webp","csv","tsv","xls","xlsx","ods","docx","pptx","pdf",
-            "mp4","webm","mov","m4v","mp3","ogg","wav","m4a","flac","oga","opus"
-          ],
           "renderer": { "iframe": { "src": "ui/index.html" } }
         }]
       }

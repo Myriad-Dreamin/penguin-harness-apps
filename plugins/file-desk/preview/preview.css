@@ -1,0 +1,40 @@
+/* Files already provides the gutter and the title bar. */
+body.preview {
+  margin:0; padding:0;
+  background:var(--bg);
+  font:inherit;
+  --paper:var(--wb-surface,var(--bg));
+  --muted:var(--wb-muted,currentColor);
+  --teal:var(--wb-accent,light-dark(#006962,#8bd5c9));
+  --pick:color-mix(in srgb,var(--teal) 13%,var(--bg));
+}
+.preview #problem:empty,.preview #tools:empty,.preview #state:empty { display:none }
+.preview #tools,.preview footer { padding:.375rem 0;gap:.375rem }
+.preview #tools { padding-top:0 }
+.preview footer { padding-bottom:0 }
+.preview #stage { background:transparent }
+.preview button,.preview input,.preview select,.preview textarea {
+  padding:.25rem .5rem; min-height:1.875rem; font-size:.8125rem; line-height:1.4;
+}
+.preview .line textarea { height:1.875rem; min-width:0 }
+.preview .line b { font-size:.8125rem }
+.preview #quote { color:var(--teal); font-weight:550 }
+.preview .grid { font-size:.8125rem; table-layout:auto }
+.preview .grid td,.preview .grid th {
+  height:2rem; min-width:2.35rem; max-width:13rem; padding:.25rem .375rem;
+}
+.preview .grid th:first-child { min-width:1.75rem }
+.preview .grid th,.preview .grid tbody tr:first-child td {
+  background:color-mix(in srgb,var(--fg) 4%,var(--bg));
+}
+.preview .grid td.range { background:var(--pick) }
+.preview #citation { flex:none;width:100% }
+.preview #detail,.preview #state { font-size:.75rem; line-height:1.4 }
+.preview .modes { flex-wrap:wrap }
+.preview .modes button:has(span) { min-width:3rem }
+.preview .review { flex-wrap:wrap; padding:.375rem 0 }
+.preview .review input { min-width:8rem }
+.preview .pair { min-height:18rem }
+.preview .viewport { margin:.25rem 0 }
+.preview .crops { max-width:100% }
+.preview article { max-width:100%; overflow:auto; font-size:.875rem }

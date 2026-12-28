@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; frame-src 'self' about:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>预览 · Preview</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body class="preview">
+<section id="tools"></section>
+<div id="problem" role="alert"></div>
+<textarea id="citation" readonly hidden rows="4"></textarea>
+<main id="stage"></main>
+<footer>
+  <span id="detail"></span>
+  <span id="state" role="status"></span>
+  <button id="download" hidden></button>
+  <button id="quote" hidden></button>
+</footer>
+</body>
+</html>

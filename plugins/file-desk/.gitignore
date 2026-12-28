@@ -3,3 +3,4 @@ ifaces.json
 workbenches/file-desk/ui/vendor/
 workbenches/file-desk/ui/main.js
 workbenches/file-desk/package.json
+dist/
