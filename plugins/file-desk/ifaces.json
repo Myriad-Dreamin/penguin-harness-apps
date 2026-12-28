@@ -1,0 +1,49 @@
+{
+ "hash": "bad5c276b18384f59259a75539278fc0d6b07c04d0a47e56ad7d0778314210c2",
+ "ifaces": {
+  "file-desk#FileDesk": {
+   "name": "FileDesk",
+   "methods": {},
+   "slots": {}
+  }
+ },
+ "types": {},
+ "modules": {
+  "FileDesk": {
+   "name": "FileDesk",
+   "kind": "component",
+   "requires": {},
+   "provides": {
+    "FileDesk": "file-desk#FileDesk"
+   },
+   "contributes": {
+    "PluginLibraryModule.cards": [
+     {
+      "id": "file-desk.card",
+      "title": "File Desk",
+      "titleZh": "文件台",
+      "shortDescription": "Compare screenshots, edit tables and cite a region, page or timestamp.",
+      "shortDescriptionZh": "对照截图、编辑表格，把选区、页码或时间点带回对话。",
+      "category": "utilities",
+      "icon": "workbenches/file-desk/ui/mark.svg",
+      "colorIcon": "workbenches/file-desk/ui/icon.svg"
+     }
+    ],
+    "PluginLibraryModule.workbenches": [
+     {
+      "id": "file-desk.workbench.main",
+      "name": "file-desk",
+      "path": "workbenches/file-desk"
+     }
+    ]
+   },
+   "children": []
+  }
+ },
+ "plugin": {
+  "modules": [
+   "FileDesk"
+  ],
+  "replaces": []
+ }
+}

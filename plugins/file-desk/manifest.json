@@ -1,0 +1,22 @@
+{
+  "name": "file-desk", "version": "0.2.1", "type": "module",
+  "penguin": {
+    "version": "2026.12.28.2",
+    "appCenter": { "title": "File Desk", "titleZh": "文件台", "icon": "ui/mark.svg", "colorIcon": "ui/icon.svg" },
+    "modules": [{
+      "name": "Workbench",
+      "requires": { "host": { "iface": "@prismshadow/penguin-server#WorkbenchHost", "from": "Host" } },
+      "provides": { "main": "@prismshadow/penguin-server#WorkbenchMain" },
+      "contributes": {
+        "WebModule.sessionTabs": [{
+          "id": "file-desk.main", "key": "main", "title": "File Desk", "titleZh": "文件台",
+          "readExtensions": [
+            "png","jpg","jpeg","webp","csv","tsv","xls","xlsx","ods","docx","pptx","pdf",
+            "mp4","webm","mov","m4v","mp3","ogg","wav","m4a","flac","oga","opus"
+          ],
+          "renderer": { "iframe": { "src": "ui/index.html" } }
+        }]
+      }
+    }]
+  }
+}
