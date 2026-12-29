@@ -6,7 +6,7 @@ export const maxSize = 24 * 1024 * 1024;
 // a single selection and opaque operations on it from the Workbench SDK.
 export function selection(ctx) {
   if (typeof ctx.read!=="function") throw Error(zh("请更新文件预览宿主。","Update the preview host."));
-  let revision;
+  let revision,pinned;
   const save=async text=>{
     if (!revision) throw Error("Missing file version");
     revision=await ctx.saveText(text,revision);
@@ -17,12 +17,14 @@ export function selection(ctx) {
     name:ctx.name,path:ctx.path,ext:extension(ctx.name),scope:ctx.scope,key:key(ctx.path),
     latest:()=>ctx.version,changes:ctx.changes,next:()=>selection(ctx),
     get revision() { return revision; },
+    get pinned() { return pinned; },
     get save() { return !ctx.readOnly && ctx.saveText && revision ? save : null; },
     async read(signal) {
       signal?.throwIfAborted();
       const snapshot=await ctx.read();
       signal?.throwIfAborted();
       revision=snapshot.revision;
+      pinned=snapshot.pinned && {path:snapshot.pinned.path,hash:snapshot.pinned.tag};
       return snapshot.file;
     },
     cite:ctx.addReference && (ref=>ctx.addReference(ref.anchor,

@@ -23,6 +23,19 @@ test("the old file is scoped to the current session and only the current file ca
   assert.deepEqual(calls,[{path:current.path,anchor:"#xywh=pixel:2,3,4,5"}]);
 });
 
+test("the selected image receives a pinned fingerprint without sharing browser storage",async()=>{
+  const choices=[];
+  const file=new Blob(["sample"]);
+  const source=selection({name:"new.png",path:"new.png",scope:"demo",readOnly:true,
+    read:async()=>({file,revision:"v1",pinned:{path:"old.png",tag:"previous digest"}}),
+    pin:async tag=>choices.push(tag)});
+  await source.read();
+  assert.deepEqual(source.pinned,{path:"old.png",hash:"previous digest"});
+  await source.pin("next digest");
+  await source.pin(null);
+  assert.deepEqual(choices,["next digest",null]);
+});
+
 test("an isolated editor can only quote and conditionally save the file version it has read",async()=>{
   const calls=[];
   const file=new Blob(["id,cost\nB02,1650\n"]);

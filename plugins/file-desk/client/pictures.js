@@ -47,8 +47,8 @@ function pin(view,current,{paired=false,armed=false}) {
   const start=paired ? zh("用新版再比","Compare next") : zh("设为旧版","Use as before");
   const button=action(start,async()=>{
     try {
-      await view.source.pin?.(!armed);
-      if (armed) sessionStorage.removeItem(armKey);
+      if (view.source.pin) await view.source.pin(armed?null:current.hash);
+      else if (armed) sessionStorage.removeItem(armKey);
       else sessionStorage.setItem(armKey,JSON.stringify(bookmark(current)));
       armed=!armed;
       update();
@@ -108,8 +108,8 @@ async function shots(view,current,previous) {
   const record=view.spot.after ? view.spot : saved;
   signal.throwIfAborted();
   const key=pinKey(source);
-  let pinned;
-  try { pinned=JSON.parse(sessionStorage.getItem(key)); } catch {}
+  let pinned=source.pinned;
+  if (!source.pin) try { pinned=JSON.parse(sessionStorage.getItem(key)); } catch {}
   function show(older,mark=record) {
     if (signal.aborted) return;
     tools.replaceChildren(...tools.querySelectorAll("#check"));
@@ -125,7 +125,7 @@ async function shots(view,current,previous) {
   async function restore(target) {
     let older;
     try {
-      sessionStorage.removeItem(key);
+      if (!source.pin) sessionStorage.removeItem(key);
       pinned=null;
       const other=source.reopen(target);
       if (!pictureTypes.has(other.ext)) throw Error();
