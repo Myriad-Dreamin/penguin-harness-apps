@@ -1,6 +1,6 @@
 import * as sdk from "../sdk/workbench.js";
 import { workspace, tooLarge, maxSize } from "./source.js";
-import { byId, el, zh } from "./tools.js";
+import { action, byId, el, zh } from "./tools.js";
 
 // A file selection is the lifetime of this document. Files owns the path, switching
 // files, source editing and downloads of the original. Nothing opens on its own.
@@ -10,20 +10,27 @@ export function preview(read, input = "bytes") {
   window.addEventListener("pagehide", () => controller.abort(), { once: true });
   const stage = byId("stage"), tools = byId("tools");
   const quote = byId("quote"), output = byId("download"), fallback = byId("citation");
+  const cite = el("button",zh("加入对话","Add to chat"),{id:"cite",hidden:true});
+  quote.after(cite);
   let resetLabel;
   const status = text => { byId("state").textContent = text; };
-  const warn = text => { byId("problem").textContent = text; };
+  const warn = (text, recover) => {
+    const problem=byId("problem");
+    problem.textContent=text;
+    if (recover) problem.append(action(zh("下载草稿","Download draft"),recover));
+  };
 
   sdk.onFileContext(async context => {
     try {
       const copyLabel = zh("复制引用","Copy reference");
-      const source = workspace({ ...context, readOnly: true }, sdk);
+      const source = workspace(context, sdk);
       const key = "place:" + source.key;
       let spot = {};
       try { spot = JSON.parse(sessionStorage.getItem(key)) || {}; } catch {}
       const view = {
         source, signal, tools, stage, spot, status, warn,
         remember(position) {
+          view.spot=position;
           try { sessionStorage.setItem(key, JSON.stringify(position)); } catch {}
         },
         detail(text) { byId("detail").textContent = text; },
@@ -33,6 +40,15 @@ export function preview(read, input = "bytes") {
           output.hidden = !download;
           output.textContent = label || "";
           output.onclick = download || null;
+          cite.hidden = !reference || !view.source.cite;
+          cite.onclick = () => {
+            const ref=reference();
+            if (!ref) return;
+            try {
+              view.source.cite(ref);
+              status(zh("已加入草稿，尚未发送","Added to draft, not sent"));
+            } catch { warn(zh("无法加入草稿，请复制引用。","Could not stage the reference. Copy it instead.")); }
+          };
           quote.hidden = !reference;
           quote.textContent = copyLabel;
           quote.onclick = async () => {
@@ -70,7 +86,7 @@ export function preview(read, input = "bytes") {
     } catch (error) {
       if (signal.aborted) return;
       status("");
-      quote.hidden = output.hidden = true;
+      cite.hidden = quote.hidden = output.hidden = true;
       const info = el("details");
       info.append(el("summary",zh("无法预览，查看原因","Cannot preview. Show details")),
         el("p",String(error?.message || error).slice(0,500)));

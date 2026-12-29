@@ -1,14 +1,17 @@
 import { action, el, zh, download, stem } from "./tools.js";
 import { column, delimited } from "./sheet.js";
+import { tableKeys } from "./table-keys.js";
 
-export function viewTable(view, bytes, book) {
+export function viewTable(view, bytes, book, parsed) {
   const { source, signal, tools, stage } = view;
   signal.throwIfAborted();
   const editable = !book && (!source.key || source.save);
   const sheet = el("select","",{ariaLabel:zh("工作表","Sheet")});
   for (const name of book?.names || []) sheet.add(new Option(name,name));
   if (book && Number.isInteger(view.spot.tab) && book.names[view.spot.tab]) sheet.selectedIndex=view.spot.tab;
-  let model = book ? book.read(sheet.value) : delimited(bytes,source.ext);
+  let model = book ? book.read(sheet.value) : parsed || delimited(bytes,source.ext);
+  let keys = !book && source.revision ? tableKeys(model) : null;
+  let detached=false, locked=false;
   const grid = el("table","",{className:"grid",role:"grid"});
   const ref = el("b"), bar = el("div","",{className:"line"});
   const field = el("textarea","",{readOnly:!editable,spellcheck:false});
@@ -29,7 +32,9 @@ export function viewTable(view, bytes, book) {
       for (let x=left; x<=right && text.length<3000; ++x) text += (x===left?"":"\t")+model.get(y,x);
       if (y<bottom) text+="\n";
     }
-    return {anchor:"#"+(book?sheet.value+"!":"")+label,excerpt:text};
+    const id=!anchor && keys?.at(r,c);
+    return {anchor:"#"+(book?sheet.value+"!":"")+label,excerpt:text,
+      context:id ? JSON.stringify({[id.key]:id.value, column:id.field}) : ""};
   }
   const prev = action(zh("上屏","Prev"),() => select(r-60,c));
   const next = action(zh("下屏","Next"),() => select(r+60,c));
@@ -68,17 +73,17 @@ export function viewTable(view, bytes, book) {
       const y=first+line.sectionRowIndex;
       for (let i=1; i<line.cells.length; i++) {
         const td=line.cells[i], x=start+i-1;
-        const current=y===r && x===c;
+        const current=!detached && y===r && x===c;
         td.setAttribute("aria-selected", current?"true":"false");
-        td.tabIndex=current?0:-1;
-        td.classList.toggle("range",y>=top && y<=bottom && x>=left && x<=right);
+        td.tabIndex=current || (detached && y===0 && x===0)?0:-1;
+        td.classList.toggle("range",!detached && y>=top && y<=bottom && x>=left && x<=right);
         if (current) focusCell=td;
       }
     }
-    ref.textContent = label;
-    field.value = model.get(r,c);
+    ref.textContent = detached?"—":label;
+    field.value = detached?"":model.get(r,c);
     field.ariaLabel = zh("单元格内容","Cell value");
-    field.readOnly = !editable || !!anchor || !!view.saving;
+    field.readOnly = detached || !editable || !!anchor || locked || !!view.saving;
     prev.disabled=first===0;
     next.disabled=last===model.height;
     prev.hidden=next.hidden=model.height<=60;
@@ -103,10 +108,16 @@ export function viewTable(view, bytes, book) {
   leftCols.title=zh("前 24 列","Previous columns");
   rightCols.title=zh("后 24 列","Next columns");
   function select(y,x,extend=false,focus=true) {
-    anchor=extend?(anchor || [r,c]):null;
+    anchor=!detached && extend?(anchor || [r,c]):null;
+    if (detached) {
+      detached=false;
+      view.publish(excerpt);
+      view.status("");
+    }
     r=Math.min(model.height-1,Math.max(y,0));
     c=Math.min(model.width-1,Math.max(x,0));
-    view.remember({tab:sheet.selectedIndex,r,c,anchor});
+    view.remember({tab:sheet.selectedIndex,r,c,anchor,revision:source.revision,
+      id:anchor ? undefined:keys?.at(r,c)});
     render();
     if (focus) focusCell.focus({preventScroll:true});
     focusCell.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -174,15 +185,16 @@ export function viewTable(view, bytes, book) {
           view.warn(zh("无法在切换时保留草稿，请先保存或下载。","Save before switching: this draft cannot be kept."),copy);
         }
       }
-      view.editor({ serialize:()=>model.serialize(),copy,discard,
+      view.editor({ get table(){return model;}, serialize:()=>model.serialize(),copy,discard,
         accepted() {
           discard();
           if (signal.aborted) return;
           model=delimited(new TextEncoder().encode(model.serialize()),source.ext);
+          keys=tableKeys(model);
           block="";
-          render();
+          select(r,c,!!anchor,false);
         },
-        lock(value) { field.readOnly=value || !!anchor; }
+        lock(value) { locked=value; field.readOnly=value || detached || !!anchor; }
       });
       if (source.save) {
         const saveCopy = action(zh("另存副本","Save copy"),copy);
@@ -211,7 +223,19 @@ export function viewTable(view, bytes, book) {
       }
     }
   }
-  if (Number.isInteger(spot.r) && Number.isInteger(spot.c)) {
+  if (view.trackVersion && Number.isInteger(spot.r) && spot.revision!==source.revision) {
+    const place=keys?.find(spot.id);
+    if (place) {
+      select(place.r,place.c,false,false);
+      if (spot.r!==r || spot.c!==c)
+        view.status(spot.id.value+" · "+address(spot.r,spot.c)+" → "+address(r,c));
+    } else {
+      detached=true;
+      view.publish(null);
+      render();
+      view.status(zh("文件已变，无法确认原选区，请重新选择","File changed. Select the item again."));
+    }
+  } else if (Number.isInteger(spot.r) && Number.isInteger(spot.c)) {
     const [y,x] = Array.isArray(spot.anchor) ? spot.anchor : [];
     if (Number.isInteger(y) && y >= 0 && y < model.height &&
         Number.isInteger(x) && x >= 0 && x < model.width) anchor = [y,x];

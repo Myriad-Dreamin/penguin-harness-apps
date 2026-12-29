@@ -43,3 +43,16 @@ body.preview {
 .preview .viewport { margin:.25rem 0 }
 .preview .crops { max-width:100% }
 .preview article { max-width:100%; overflow:auto; font-size:.875rem }
+.preview #cite { color:var(--teal);font-weight:600 }
+.preview #comparison:empty { display:none }
+.preview #comparison {
+  flex:none;display:flex;flex-wrap:wrap;align-items:center;
+  gap:.375rem; padding:.375rem 0; border-bottom:1px solid var(--line);
+}
+.preview .delta {
+  flex:1 1 11rem; min-width:0; overflow:auto;max-height:6.5rem;
+  font-size:.8125rem; font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere; white-space:pre-wrap;
+}
+.preview .delta b { color:var(--teal) }
+.preview #check { margin-inline-start:auto }

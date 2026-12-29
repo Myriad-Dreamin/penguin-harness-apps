@@ -9,13 +9,16 @@ export function workspace(ctx, sdk) {
       url.searchParams.getAll("path").length !== 1 || url.searchParams.get("path") !== ctx.path) throw Error(zh("工作区文件位置无效。", "Invalid workspace file location."));
   let revision;
   const inline = ctx.mode === "inline";
-  const writable = !ctx.readOnly && ctx.writeUrl === ctx.fileUrl && typeof sdk.saveFileText === "function";
+  const writable = !ctx.readOnly && (typeof ctx.saveText==="function" ||
+    (ctx.writeUrl === ctx.fileUrl && typeof sdk.saveFileText === "function"));
   const key = "file-desk:" + url.href;
   const scope = new URL(url);
   scope.searchParams.delete("path");
   return {
     name: ctx.name, path: ctx.path, ext: extension(ctx.name), url: url.href, key,
     inline, scope: scope.href,
+    changes:ctx.changes, latest:()=>ctx.version,
+    next:()=>workspace(ctx,sdk),
     // Use the URL previously given to this page for the user's chosen image, never a constructed relative path.
     reopen({path, fileUrl}) {
       const other = workspace({path, name:path.split("/").at(-1), fileUrl, readOnly:true},sdk);
@@ -34,13 +37,14 @@ export function workspace(ctx, sdk) {
       }
       return response.blob();
     },
-    cite: inline && sdk.addChatReference && (ref => sdk.addChatReference({ ...ref, path: ctx.path })),
+    cite: ctx.addReference ? ref => ctx.addReference(ref.anchor, [ref.context,ref.excerpt].filter(Boolean).join("\n"),revision)
+      : inline && sdk.addChatReference && (ref => sdk.addChatReference({ ...ref, path:ctx.path })),
     expand: inline && sdk.requestFillApp && (() => sdk.requestFillApp())
   };
   async function save(text) {
     if (!revision || !writable) throw Error("read-only");
-    const result = await sdk.saveFileText(text, revision, ctx);
-    revision = result.etag;
+    revision = ctx.saveText ? await ctx.saveText(text,revision) : (await sdk.saveFileText(text,revision,ctx)).etag;
+    if (!revision) throw Error(zh("请重新打开文件核对已保存版本。","Reopen the file to check the saved version."));
   }
 }
 export const tooLarge = () => Error(zh("非媒体文件请控制在 24 MiB 以内。", "Open a document of up to 24 MiB."));
