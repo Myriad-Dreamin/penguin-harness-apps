@@ -28,7 +28,11 @@ export async function parseFile(file, ext) {
         if (containers.length) containers.at(-1).empty=false;
         output.add(pathOf(getPath()),base+start,base+start+length);
       },
-      onError(code,offset){throw Error("JSON · "+(base+offset)+": "+printParseErrorCode(code));}
+      onError(code,_offset,_length,row,col){
+        const where=(line ?? row)+1;
+        throw Error(zh("JSON 第 "+where+" 行、第 "+(col+1)+" 列有误","Invalid JSON at line "+where+", column "+(col+1))+
+          " · "+printParseErrorCode(code));
+      }
     },{disallowComments:true,allowTrailingComma:false});
   }
   if (ext==="jsonl" || ext==="ndjson") {

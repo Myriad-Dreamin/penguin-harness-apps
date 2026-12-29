@@ -88,7 +88,7 @@ export function preview(read, input = "bytes") {
       if (signal.aborted) return;
       status("");
       cite.hidden = quote.hidden = output.hidden = true;
-      byId("problem").textContent=zh("读取失败，请切回原件或重新选择。","Read failed. Try Original or select again.");
+      byId("problem").textContent=zh("无法预览，请切回原件或重新选择。","Cannot preview. Try Original or select again.");
       const info = el("details");
       info.append(el("summary",zh("查看原因","Show details")),
         el("p",String(error?.message || error).slice(0,500)));

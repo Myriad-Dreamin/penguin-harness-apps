@@ -25,7 +25,7 @@ export async function parseFile(file,ext) {
     pos=end+2*newline.length;
     const a=startTime.toFixed(3), b=endTime.toFixed(3), time=a+","+b;
     counts.set(time,(counts.get(time)||0)+1);
-    return {start,end,body,time,key:time,anchor:"#t="+time,editable:body.length<=65536,
+    return {start,end,body,time,startTime,endTime,key:time,anchor:"#t="+time,editable:body.length<=65536,
       title:(i+1)+"   "+a+" → "+b+" s"};
   });
   for (const [i,item] of entries.entries()) {

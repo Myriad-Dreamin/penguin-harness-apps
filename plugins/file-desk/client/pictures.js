@@ -95,7 +95,8 @@ async function decode(source,file,signal,retry) {
 
 export function viewShots(view,file) {
   return review(view,file,{binary:true,decode,render:shots,compare:(a,b)=>
-    el("b",a.hash===b.hash ? zh("文件相同","Identical files") : size(a)+" → "+size(b))});
+    el("b",a.hash===b.hash ? zh("文件相同","Identical files") :
+      size(a)===size(b) ? zh("同尺寸 · ","Same size · ")+size(b) : size(a)+" → "+size(b))});
 }
 
 // A single image is selectable before an agent has created a second one.

@@ -29,6 +29,14 @@ test("distinguish formula-only, cache-only and combined changes on visible sheet
     assert.ok(diff.examples[0].includes("Cost!C2"));
   }
 });
+test("a formula without a cached result is distinct from a zero result",async()=>{
+  const missing=await parseFile(book("B2*0",undefined),"xlsx");
+  const zero=await parseFile(book("B2*0",0),"xlsx");
+  assert.equal(at(missing[0],1,2).raw,null);
+  assert.match(describe(at(missing[0],1,2)),/No cached value/);
+  assert.equal(at(zero[0],1,2).raw,"0");
+  assert.equal(compareBooks(missing,zero).values,1);
+});
 test("oversize worksheets only expose a bounded sample; a corrupt file has no model",async()=>{
   const first=await parseFile(book("B2*2",4,true),"xlsx");
   assert.equal(first[0].partial,true);

@@ -1,5 +1,45 @@
 import { action, byId, download, el, stem, zh } from "./tools.js";
+import { maxSize, tooLarge } from "./source.js";
 import { parseFile, plain, stopControl } from "./guard.js";
+
+// Only unsaved edits belong in session storage. The original always comes from Files.
+export function localEdits(view,copy) {
+  const {source}=view;
+  const {key}=source;
+  let cached;
+  if (key) try { cached=JSON.parse(sessionStorage.getItem(key)); } catch {}
+  const match=cached && cached.etag===source.revision;
+  function discard() {
+    if (key) try { sessionStorage.removeItem(key); } catch {}
+  }
+  return {
+    discard,
+    edits:match && Array.isArray(cached.edits)?cached.edits:[],
+    ready(count) {
+      if (count) {
+        view.changed(count);
+        view.status(zh("已恢复未保存草稿","Draft restored"));
+      } else if (cached && !match) {
+        view.warn(zh("原件已更新，未套用旧草稿。","File changed. Old draft not applied."),
+          ()=>download(stem(source.name)+"-edits.json",JSON.stringify(cached,null,2),"application/json"));
+      } else if (key && !cached) try {
+        if (sessionStorage.getItem("saved:"+key)===source.revision) view.status(zh("已保存","Saved"));
+      } catch {}
+    },
+    changed(changes) {
+      view.changed(changes.size);
+      if (!key || !changes.size) return discard();
+      try {
+        const data=JSON.stringify({etag:source.revision,edits:[...changes]});
+        if (data.length>160000) throw Error();
+        sessionStorage.setItem(key,data);
+      } catch {
+        discard();
+        view.warn(zh("切换前请先另存草稿。","Save the draft before switching."),copy);
+      }
+    }
+  };
+}
 
 // The Files version event is a hint, not permission to read or discard a draft.
 // Each comparison owns just the version visible when the user asked to compare.
@@ -15,7 +55,6 @@ export async function review(view, initial, {render, compare, binary=false, deco
   if (!binary) view.saveButton=save;
   const discard=action(zh("放弃草稿","Discard draft"),()=>run(async()=>{
     editor.discard();
-    editor.table?.changes.clear();
     await show(current);
   }));
   const keep=action(zh("保留新版","Keep new"),()=>run(async()=>{
@@ -37,7 +76,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
     check.hidden=!!previous && !stale && !current.error;
     save.hidden=discard.hidden=!dirty;
     save.disabled=!!view.saving || stale;
-    restore.disabled=!!view.saving || (stale && !binary);
+    restore.disabled=!!view.saving || (stale && !binary && !current?.error && !!view.source.save);
     discard.disabled=keep.disabled=!!view.saving;
     for (const id of ["quote","cite"]) byId(id).disabled=stale || dirty || !!view.saving;
     editor?.lock(!!view.saving || !!previous || (stale && !dirty));
@@ -59,6 +98,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
     view.source=page.source;
     dirty=false;
     editor=null;
+    if (binary) view.saveButton=null;
     tools.replaceChildren();
     view.publish(null);
     if (page.error) await plain(view,page.file,page.error,binary);
@@ -74,7 +114,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
     try { await operation(); }
     catch(error) {
       if (signal.aborted) return;
-      if (error.status===409) {
+      if (error.status===409 || error.status===412) {
         stale=true;
         view.status(zh("原件又变了，未覆盖。请重新对比。","Changed again. Nothing overwritten. Review again."));
       } else view.status(String(error.message||error).slice(0,160));
@@ -84,6 +124,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
     if (!dirty || stale || previous || !editor) return;
     const text=editor.serialize();
     const file=new Blob([text]);
+    if (file.size>maxSize) throw tooLarge();
     const data=await decode(view.source,file,signal,true,true);
     editor.validate?.(data);
     signal.throwIfAborted();
@@ -99,17 +140,18 @@ export async function review(view, initial, {render, compare, binary=false, deco
   async function refresh() {
     if (dirty) return;
     const source=current.source.next();
+    const requested=source.latest();
     const file=await source.read(signal);
     if (!source.revision) throw Error(zh("未取得文件版本","Missing file version"));
     if (source.revision===current.source.revision && !current.error) {
-      stale=false;
-      view.status(zh("已是最新版本","Up to date"));
+      stale=source.latest()!==requested && source.latest()!==source.revision;
+      view.status(stale?"":zh("已是最新版本","Up to date"));
       return;
     }
     const next=await parse(source,file,true);
     signal.throwIfAborted();
     if (!current.error) previous={...current,spot:view.spot};
-    stale=false;
+    stale=source.latest()!==requested && source.latest()!==source.revision;
     panel.replaceChildren();
     await show(next);
     if (!previous) return;

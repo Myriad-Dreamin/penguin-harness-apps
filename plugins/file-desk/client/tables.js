@@ -1,5 +1,6 @@
 import { action, el, zh, download, stem } from "./tools.js";
 import { column, delimited } from "./sheet.js";
+import { localEdits } from "./review.js";
 import { tableKeys } from "./table-keys.js";
 
 export function viewTable(view, bytes, book, parsed) {
@@ -184,25 +185,10 @@ export function viewTable(view, bytes, book, parsed) {
   publish();
   if (editable) {
     const copy=()=>download(stem(source.name)+"-edit."+source.ext,model.serialize(),"text/plain;charset=utf-8");
-    function discard() {
-      if (source.key) try { sessionStorage.removeItem(source.key); } catch {}
-    }
-    function draft() {
-      view.changed(model.changes.size);
-      if (!source.key) return;
-      if (!model.changes.size) { discard(); return; }
-      try {
-        const data=JSON.stringify({etag:source.revision, edits:[...model.changes]});
-        if (data.length > 160000) throw Error();
-        sessionStorage.setItem(source.key,data);
-      } catch {
-        discard();
-        view.warn(zh("无法在切换时保留草稿，请先保存或下载。","Save before switching: this draft cannot be kept."),copy);
-      }
-    }
-    view.editor({ get table(){return model;}, serialize:()=>model.serialize(),copy,discard,
+    const draft=localEdits(view,copy);
+    view.editor({ serialize:()=>model.serialize(),copy,discard(){draft.discard();model.changes.clear();},
       accepted() {
-        discard();
+        draft.discard();
         if (signal.aborted) return;
         model=delimited(new TextEncoder().encode(model.serialize()),source.ext);
         keys=tableKeys(model);
@@ -218,24 +204,12 @@ export function viewTable(view, bytes, book, parsed) {
     field.oninput=()=>{
       if (field.readOnly) return;
       model.set(r,c,field.value);
-      focusCell.textContent=field.value;
+      focusCell.textContent=field.value.slice(0,1024);
       focusCell.classList.toggle("changed",model.changed(r,c));
-      draft();
+      draft.changed(model.changes);
     };
-    if (source.key) {
-      try {
-        const cached=JSON.parse(sessionStorage.getItem(source.key));
-        if (!cached && source.revision && sessionStorage.getItem("saved:"+source.key)===source.revision) {
-          view.status(zh("已保存","Saved"));
-        }
-        if (cached && cached.etag===source.revision) {
-          model.restore(cached.edits);
-          view.changed(model.changes.size);
-          if (model.changes.size) view.status(zh("已恢复未保存草稿","Draft restored"));
-        } else if (cached) view.warn(zh("原件已更新，旧草稿未套用。","File changed; previous draft was not applied."),
-          ()=>download(stem(source.name)+"-edits.json",JSON.stringify(cached,null,2),"application/json"));
-      } catch {}
-    }
+    model.restore(draft.edits);
+    draft.ready(model.changes.size);
   }
   if (view.trackVersion && Number.isInteger(spot.r) && spot.revision!==source.revision) {
     const sameSheet=!book || spot.sheet===sheet.value;

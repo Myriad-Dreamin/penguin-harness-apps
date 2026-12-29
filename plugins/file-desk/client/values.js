@@ -26,7 +26,8 @@ export function fields(source) {
     if (names.has(title)) throw Error(zh("字段路径重复。","Duplicate field path."));
     names.add(title);
     const body=source.raw.slice(start,end);
-    const pathAnchor="#path="+encodeURIComponent(title);
+    // The anchor is text in the composer, not a URL. Keep ordinary key paths legible.
+    const pathAnchor="#path="+(["#","%","&"].some(c=>title.includes(c))?encodeURIComponent(title):title);
     entries.push({title,body,start,end,editable:scalar && end>start && end-start<=65536,
       key:title,stable:!path.some(Number.isInteger),
       anchor:pathAnchor.length<=256?pathAnchor:"#entry="+(entries.length+1)});

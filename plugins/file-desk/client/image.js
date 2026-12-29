@@ -7,7 +7,9 @@ function check({width,height}) {
 }
 export async function parseFile(file,ext) {
   const bytes=new Uint8Array(await file.arrayBuffer());
-  const header=imageSize(bytes);
+  let header;
+  try { header=imageSize(bytes); }
+  catch { throw Error(zh("无法识别图片头。请检查导出是否完整。","Cannot read the image header. Check the export.")); }
   const type=ext==="jpeg"?"jpg":ext;
   if (header.type!==type && !(type==="avif" && header.type==="heif"))
     throw Error(zh("图片内容与后缀不匹配。","Image type does not match the extension."));
@@ -17,6 +19,7 @@ export async function parseFile(file,ext) {
   try { bitmap=await createImageBitmap(file); }
   catch { throw Error(header.width+" × "+header.height+" · "+zh("无法解码图片。","Image could not be decoded.")); }
   check(bitmap);
+  if (!crypto.subtle) throw Error(zh("请在本机或 HTTPS 下打开图片。","Open images locally or over HTTPS."));
   const digest=await crypto.subtle.digest("SHA-256",bytes);
   const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("");
   return {bitmap,width:bitmap.width,height:bitmap.height,hash};

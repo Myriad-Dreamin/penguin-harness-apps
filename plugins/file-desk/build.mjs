@@ -67,6 +67,7 @@ async function pack(target, reader, publish = false) {
         (Object.hasOwn(desktop,target) ? "" : '@import "./preview/records.css";'),loader:"css",resolveDir:process.cwd()}
     });
     if (worker) assets["ui/reader.worker.js"] = await bundle({
+      // media-captions' DOM-free export provides cues without window.VTTCue.
       conditions:worker==="subtitles"?["node"]:[],
       stdin:{resolveDir:process.cwd(),contents:
         `import { receive } from "./client/worker.js";

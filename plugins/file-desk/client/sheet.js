@@ -29,6 +29,8 @@ function parseTable(bytes, ext) {
   Papa.parse(raw, { delimiter, skipEmptyLines:false, step(result) {
     if (result.errors.length) throw Error(zh("请检查第 "+(rows.length+1)+" 行的引号或分隔符，未改动文件。",
       "Check quoting or delimiters at row "+(rows.length+1)+". The file was not changed."));
+    if (result.data.some(value=>value.length>65536))
+      throw Error(zh("单元格超过 65536 个字符。","A cell exceeds 65,536 characters."));
     newline = result.meta.linebreak;
     rows.push(result.data);
     width = Math.max(width, result.data.length);

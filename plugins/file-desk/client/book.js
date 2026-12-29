@@ -36,6 +36,8 @@ export function readBook(XLSX,bytes,ext) {
       const value=cell.v==null?"":String(cell.w ?? cell.v);
       const raw=cell.v==null?null:String(cell.v);
       const formula=cell.f?"="+cell.f:"";
+      if (value.length>65536 || formula.length>65536 || raw?.length>65536)
+        throw Error(zh("单元格超过 65536 个字符。","A cell exceeds 65,536 characters."));
       chars+=value.length+(raw?.length || 0)+formula.length;
       if (chars>8_000_000) throw Error(zh("工作簿文本超过预览上限。","Too much workbook text to preview."));
       cells.set(address,{r,c,value,formula,raw,type:cell.t});
@@ -73,7 +75,10 @@ export function compareBooks(a,b) {
       const v=x?.raw!==y?.raw || x?.value!==y?.value || x?.type!==y?.type;
       if (f) formulas++;
       if (v) values++;
-      if (v || f) example(sheet.name+"!"+address,describe(x),"→",describe(y));
+      if (v || f) {
+        const label=cell=>x && y && x.type!==y.type ? "["+cell.type+"] "+describe(cell) : describe(cell);
+        example(sheet.name+"!"+address,label(x),"→",label(y));
+      }
     }
   }
   for (const name of old.keys()) {removed++;example("−",name);}

@@ -17,12 +17,12 @@ export function records(view, entries, note = "", renderBody) {
   const next = action(zh("下页","Next"),()=>page(offset+40));
   const list = el("div","",{className:"records"});
   let visible = entries, active, offset = 0;
-  function select(item, row) {
+  function select(item, row, extend=false) {
     active?.setAttribute("aria-pressed","false");
     active = row;
     row.setAttribute("aria-pressed","true");
     const entry=entries.indexOf(item);
-    view.onRecord?.(item,row,entry);
+    if (view.onRecord?.(item,row,entry,extend)) return;
     view.publish(()=>({anchor:item.anchor,excerpt:[item.title,item.body].filter(Boolean).join("\n")}));
     view.remember({entry,revision:view.source.revision,key:item.stable?item.key:undefined});
   }
@@ -41,13 +41,13 @@ export function records(view, entries, note = "", renderBody) {
     }
     for (let i=start; i<end; i++) {
       const item = visible[i];
-      const row = action("",()=>select(item,row));
+      const row = action("",event=>select(item,row,event.shiftKey));
       row.setAttribute("aria-pressed","false");
       row.append(el("b",item.title));
       if (item.body || view.onRecord) row.append(renderBody ? renderBody(item,row) : el("span",item.body));
       list.append(row);
-      if (i === pick) select(item,row);
     }
+    if (pick>=start && pick<end) select(visible[pick],list.children[pick-start]);
     if (pick > start) active?.scrollIntoView({block:"nearest"});
   }
   filter.oninput = () => {
