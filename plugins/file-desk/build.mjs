@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { createHash } from "node:crypto";
+import { release } from "./release.mjs";
 import { zipSync } from "fflate";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { media, pictureTypes } from "./client/source.js";
@@ -43,7 +43,7 @@ function readerFor(target) {
   return readers[target];
 }
 
-async function pack(target, reader) {
+async function pack(target, reader, publish = false) {
   const root = "workbenches/file-desk";
   const manifest = JSON.parse(await readFile("manifest.json","utf8"));
   const deps = new Set(reader ? reader.deps : Object.values(desktop).flatMap(r=>r.deps));
@@ -54,7 +54,7 @@ async function pack(target, reader) {
     const name = manifest.name = target+"-preview";
     delete manifest.penguin.appCenter;
     manifest.penguin.modules[0].contributes["WebModule.sessionTabs"] = [{
-      id:name+".main", key:"main", title, titleZh, readExtensions:ext,
+      id:name+".main", key:"main", title, titleZh, readExtensions:ext, editText:reader.editText,
       renderer:{iframe:{src:"ui/index.html"}}
     }];
     assets["index.ts"] = await readFile(root+"/index.ts");
@@ -104,40 +104,22 @@ async function pack(target, reader) {
     if (bytes.length>5_000_000) throw Error("Asset exceeds the Workbench per-file limit: "+path);
   }
   if (reader) {
+    if (publish) return {manifest, assets};
     await mkdir("dist",{recursive:true});
     const files = Object.entries(assets).map(([p,b])=>[manifest.name+"/"+p,b]);
     const zip = zipSync(Object.fromEntries(files),{mtime:new Date(2000,0,1)});
     await writeFile("dist/"+manifest.name+".zip",zip);
     console.log(manifest.name,zip.length,"bytes",reader.ext.join(" "));
-    return zip;
   } else {
     await mkdir(root+"/ui/vendor", {recursive:true});
     for (const [p,b] of Object.entries(assets)) await writeFile(root+"/"+p,b);
   }
 }
 
-// A publisher makes individual archives. Only the pins, never an archive or engine, go into Web.
-if (process.argv[2] === "--previews") {
-  const base = new URL(process.argv[3]);
-  const local = base.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(base.hostname);
-  if ((!local && base.protocol !== "https:") || base.username || base.password || base.search ||
-      base.hash || !base.pathname.endsWith("/")) throw Error("Use a public HTTPS directory URL ending in /");
-  const pins = [];
-  const known = new Set();
-  const selected = process.argv.slice(4);
-  for (const target of selected.length ? selected : Object.keys(readers)) {
-    const reader = readerFor(target);
-    for (const ext of reader.ext) {
-      if (known.has(ext)) throw Error("Duplicate preview: "+ext);
-      known.add(ext);
-    }
-    const zip = await pack(target,reader);
-    const name = target+"-preview";
-    pins.push({name,title:reader.title,titleZh:reader.titleZh,readExtensions:reader.ext,bytes:zip.length,
-      url:new URL(name+".zip",base).href,
-      integrity:"sha384-"+createHash("sha384").update(zip).digest("base64")});
-  }
-  await writeFile("dist/previews.json",JSON.stringify(pins)+"\n");
+if (process.argv[2] === "--release") {
+  const [, , , tag, ...selected] = process.argv;
+  const targets = selected.length ? selected : Object.keys(readers);
+  await release(tag, targets, target => pack(target,readerFor(target),true));
 } else {
   const target = process.argv[2];
   await pack(target,target && target !== "--app-only" ? readerFor(target) : null);
