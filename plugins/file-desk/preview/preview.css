@@ -68,3 +68,8 @@ body.preview {
 .preview .edit textarea { min-height:3.2rem; resize:vertical }
 .preview .records button.edited { border-inline-start:3px solid var(--teal) }
 .preview #comparison .actions { max-width:100% }
+
+.preview .board > canvas { position:absolute; inset:0 auto auto 0; height:auto; pointer-events:none; background:var(--bg) }
+.preview .board[data-mode=before] canvas+canvas,
+.preview .board[data-mode=after] canvas:first-child { visibility:hidden }
+.preview .board[data-mode=diff] canvas+canvas { mix-blend-mode:difference }

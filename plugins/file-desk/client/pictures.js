@@ -1,6 +1,8 @@
 import { createStore, get, set, del } from "idb-keyval";
 import { el, action, zh } from "./tools.js";
 import { maxSize, tooLarge, pictureTypes } from "./source.js";
+import { parseFile } from "./guard.js";
+import { review } from "./review.js";
 import { png } from "./media.js";
 import { move, selection, reference } from "./region.js";
 
@@ -73,48 +75,76 @@ function single(view,current,armed,openLocal) {
   view.show(current.image);
 }
 
-// Files hands over one selected file. Only an explicit pin or a click on Resume
-// can trigger a second read. The saved rectangle alone is not permission to fetch.
 export async function viewPicture(view,blob,previous,openLocal) {
-  const {source,signal,tools}=view;
-  const current=await picture(source,blob,signal);
-  const saved=await recalled(source.key || localKey);
-  const record=view.spot.before ? view.spot : saved;
-  signal.throwIfAborted();
-  const show=(older,error="")=>{
-    if (signal.aborted) return;
-    tools.replaceChildren();
-    view.status(error);
-    if (older) compare(view,older,current,record,saved,openLocal);
-    else single(view,current,false,openLocal);
-  };
-  if (previous) return show(await picture(previous,previous.file,signal));
-  if (!source.key) return show();
+  const current=await picture(view.source,blob,view.signal);
+  if (!previous) return single(view,current,false,openLocal);
+  const saved=await recalled(localKey);
+  const older=await picture(previous,previous.file,view.signal);
+  view.signal.throwIfAborted();
+  compare(view,older,current,saved,saved,openLocal);
+}
 
+async function decode(source,file,signal,retry) {
+  const {bitmap,width,height,hash}=await parseFile(source,file,signal,retry);
+  const image=el("canvas","",{width,height,ariaLabel:source.path});
+  const target=image.getContext("bitmaprenderer");
+  if (target) target.transferFromImageBitmap(bitmap);
+  else { image.getContext("2d").drawImage(bitmap,0,0);bitmap.close(); }
+  return {path:source.path,fileUrl:source.url,image,width,height,hash};
+}
+
+export function viewShots(view,file) {
+  return review(view,file,{binary:true,decode,render:shots,compare:(a,b)=>
+    el("b",a.hash===b.hash ? zh("文件相同","Identical files") : size(a)+" → "+size(b))});
+}
+
+// A single image is selectable before an agent has created a second one.
+// Only a pin or an explicit resume can read another workspace path.
+async function shots(view,current,previous) {
+  const {source,signal,tools}=view;
+  const saved=await recalled(source.key);
+  const record=view.spot.after ? view.spot : saved;
+  signal.throwIfAborted();
   const key=pinKey(source);
   let pinned;
   try { pinned=JSON.parse(sessionStorage.getItem(key)); } catch {}
+  function show(older,mark=record) {
+    if (signal.aborted) return;
+    tools.replaceChildren(...tools.querySelectorAll("#check"));
+    view.publish(null);
+    view.status("");
+    compare(view,older,current,mark,saved,undefined,!!pinned);
+  }
+  if (previous) {
+    // Carry a mark only between these two known revisions, with no rescaling.
+    const carry=record?.after===previous.hash && previous.width===current.width && previous.height===current.height;
+    return show(previous,carry?{...record,after:current.hash,before:bookmark(previous)}:null);
+  }
   async function restore(target) {
     let older;
     try {
       sessionStorage.removeItem(key);
+      pinned=null;
       const other=source.reopen(target);
       if (!pictureTypes.has(other.ext)) throw Error();
-      older=await picture(other,await other.read(signal),signal);
+      older=await decode(other,await other.read(signal),signal);
+      if (older.hash!==target.hash) throw Error();
     } catch {
-      return show(null,zh("无法重读旧版，请在文件树重新选择。","Cannot reopen the older image. Select it again in Files."));
+      if (signal.aborted) return;
+      show(null);
+      view.status(zh("旧版已变化或无法读取，请重新选择。","Older image changed or unavailable. Select it again."));
+      return;
     }
-    if (older.hash!==target.hash) return show(null,zh("旧版已变化，请重新选择。","The older file changed. Select it again."));
-    current.image.className="";
     show(older);
   }
   if (pinned && pinned.path!==source.path) return restore(pinned);
-  view.status("");
-  single(view,current,!!pinned,openLocal);
+  show(null);
   if (!record || pinned) return;
-  if (record.after!==current.hash) return view.status(zh("新版已变化，未套用旧标记。","Image changed. The old mark was not applied."));
+  if (record.after!==current.hash)
+    return view.status(zh("图片已变化，未套用旧标记。","Image changed. The old mark was not applied."));
+  if (!record.before || record.before.path===current.path) return;
   const resume=action(zh("继续上次对照","Resume comparison"),()=>{
-    tools.replaceChildren();
+    resume.disabled=true;
     view.status(zh("正在重读旧版…","Reopening the older image…"));
     return restore(record.before);
   });
@@ -123,13 +153,15 @@ export async function viewPicture(view,blob,previous,openLocal) {
   if (record.box) view.status(zh("上次 ","Last: ")+bounds(record.box));
 }
 
-function compare(view,older,current,record,saved,openLocal) {
+function compare(view,older,current,record,saved,openLocal,armed=false) {
   const {source,tools}=view;
   const key=source.key || localKey;
-  const matches=r=>r?.after===current.hash && r.path===current.path && r.before?.hash===older.hash && r.before.path===older.path;
+  const matches=r=>r?.after===current.hash && r.path===current.path &&
+    (older ? r.before?.hash===older.hash && r.before.path===older.path : !r.before || r.before.path===current.path);
+  const base=older || current;
   const prior=matches(record) ? record : null;
-  const width=Math.min(older.width,current.width), height=Math.min(older.height,current.height);
-  const same=older.width===current.width && older.height===current.height;
+  const width=Math.min(base.width,current.width), height=Math.min(base.height,current.height);
+  const same=base.width===current.width && base.height===current.height;
   const panel=el("section","",{className:"pair"});
   const viewport=el("div","",{className:"viewport"});
   const board=el("div","",{className:"board",tabIndex:0,role:"group",
@@ -139,7 +171,7 @@ function compare(view,older,current,record,saved,openLocal) {
   const mark=el("div","",{className:"mark",hidden:true});
   const labels=[zh("旧","Before"),zh("新","After"),zh("差异","Diff")];
   const modes=el("div","",{className:"modes"});
-  const buttons=labels.map((label,i)=>{
+  const buttons=(older?labels:[]).map((label,i)=>{
     const b=action(label,()=>mode(i));
     if (i<2) {
       const p=i===0 ? older : current;
@@ -156,9 +188,15 @@ function compare(view,older,current,record,saved,openLocal) {
     board.dataset.mode=["before","after","diff"][index];
     buttons.forEach((b,i)=>b.setAttribute("aria-pressed",i===index));
   }
-  mode(1);
-  tools.append(modes);
-  modes.append(source.key ? pin(view,current,{paired:true}) : action(zh("互换","Swap"),()=>openLocal([current.file,older.file])));
+  if (older) {
+    mode(1);
+    tools.append(modes);
+    modes.append(source.key ? pin(view,current,{paired:true}) : action(zh("互换","Swap"),()=>openLocal([current.file,older.file])));
+  } else {
+    current.image.style.width="100%";
+    board.append(current.image);
+    tools.append(pin(view,current,{armed}));
+  }
   if (!same) tools.append(el("small",zh("尺寸不同，仅比较左上重叠区 ","Different sizes. Top-left overlap only: ")+width+" × "+height));
   board.append(mark);
   viewport.append(board);
@@ -177,7 +215,8 @@ function compare(view,older,current,record,saved,openLocal) {
   panel.append(viewport,crops,editor);
   let box=prior?.box;
   function recordNow() {
-    return {path:current.path,after:current.hash,before:bookmark(older),box,note:note.value};
+    return {path:current.path,after:current.hash,
+      before:older && (!source.key || older.path!==current.path) ? bookmark(older):undefined,box,note:note.value};
   }
   function edited() {
     view.dirty=true;
@@ -187,7 +226,8 @@ function compare(view,older,current,record,saved,openLocal) {
   }
   note.oninput=edited;
   async function store(forget) {
-    view.saving=panel.inert=modes.inert=true;
+    if (view.saving) return;
+    panel.inert=modes.inert=true;
     try {
       const data=recordNow();
       if (!source.key) data.files=[older.file,current.file];
@@ -200,7 +240,7 @@ function compare(view,older,current,record,saved,openLocal) {
       save.disabled=!forget;
       view.status(forget ? zh("记录已删除","Forgotten") : zh("已存到本机","Saved locally"));
     } catch { view.status(zh("未保存，浏览器存储不可用","Not saved. Browser storage unavailable.")); }
-    finally { view.saving=panel.inert=modes.inert=false; }
+    finally { panel.inert=modes.inert=false; }
   }
   function outline(area) {
     mark.hidden=!area;
@@ -212,7 +252,14 @@ function compare(view,older,current,record,saved,openLocal) {
     outline(box);
     crops.hidden=editor.hidden=false;
     view.saveButton=save;
-    drawCrops(crops,older,current,box);
+    if (older) drawCrops(crops,older,current,box);
+    else {
+      crops.hidden=true;
+      const scale=Math.min(1,1600/box.w,1200/box.h);
+      crops.width=Math.max(1,Math.round(box.w*scale));
+      crops.height=Math.max(1,Math.round(box.h*scale));
+      crops.getContext("2d").drawImage(current.image,box.x,box.y,box.w,box.h,0,0,crops.width,crops.height);
+    }
     view.detail(bounds(box));
     view.publish(()=>reference(older,current,box,note.value),zh("导出局部","Save crop"),()=>png(crops,"comparison-"+box.x+"-"+box.y));
   }
@@ -254,9 +301,10 @@ function compare(view,older,current,record,saved,openLocal) {
     if (prior===saved) { save.disabled=true;view.status(zh("已恢复标记","Mark restored")); }
     else edited();
   } else {
-    if (source.key) view.remember(recordNow());
-    view.detail(zh("拖框或点击，标出一处变化","Drag or tap to mark a change"));
-    if (older.hash===current.hash) view.status(zh("两份文件相同","Files are identical"));
+    if (source.key && older) view.remember(recordNow());
+    view.detail(armed && !older ? zh("在文件树中打开新版截图","Open the new screenshot in Files") :
+      zh("拖框选区，加入对话","Drag to select an area for chat"));
+    if (older?.hash===current.hash) view.status(zh("两份文件相同","Files are identical"));
   }
 }
 

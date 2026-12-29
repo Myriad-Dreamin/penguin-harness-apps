@@ -19,9 +19,9 @@ export function reference(oldImage,newImage,{x,y,w,h},note) {
   return {
     anchor:"#xywh=pixel:"+[x,y,w,h].join(","),
     excerpt:[
-      zh("旧版：","Before: ")+identify(oldImage),
-      zh("新版：","After: ")+identify(newImage),
-      zh("两图均从左上角起算，单位 px：","Both images, from top left in px: ")+
+      ...(oldImage?[zh("旧版：","Before: ")+identify(oldImage),zh("新版：","After: ")+identify(newImage)]:[identify(newImage)]),
+      (oldImage?zh("两图均从左上角起算，单位 px：","Both images, from top left in px: "):
+        zh("从左上角起算，单位 px：","From top left in px: "))+
         "x="+x+", y="+y+", "+zh("宽 ","width ")+w+", "+zh("高 ","height ")+h,
       note.trim()
     ].filter(Boolean).join("\n")
