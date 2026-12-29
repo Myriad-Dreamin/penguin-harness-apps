@@ -35,8 +35,8 @@ export function viewTable(view, bytes, book, parsed) {
     }
     const id=!anchor && keys?.at(r,c);
     const title=book?encodeURIComponent(sheet.value).replaceAll("!","%21")+"!":"";
-    const anchor="#"+title+label;
-    return {anchor:anchor.length<=256?anchor:"#sheet="+(sheet.selectedIndex+1)+"&range="+label,
+    const target="#"+title+label;
+    return {anchor:target.length<=256?target:"#sheet="+(sheet.selectedIndex+1)+"&range="+label,
       excerpt:text,context:[book && JSON.stringify({sheet:sheet.value,range:label}),
         id && JSON.stringify({[id.key]:id.value,column:id.field})].filter(Boolean).join("\n")};
   }
