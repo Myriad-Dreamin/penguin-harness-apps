@@ -100,7 +100,7 @@ Shift 点击另一句可引用两端之间的连续字幕，包括被搜索过�
 
 ### 发布独立插件
 
-将公开的 `@prismshadow/penguin-core` 所提供的 `penguin-kit` 放在 PATH 中（已测试 0.2.23）。在 GitHub Actions 中使用仓库自带的 `GITHUB_REPOSITORY`；本机发布时将它设为实际的 `owner/repository`。在本目录运行 `npm run release:handlers -- <新标签> csv diff`；省略目标会生成表中所有插件。每次使用新的发布标签，并更新清单版本。
+发布前在本目录安装完整的开发依赖（包括生成接口表所需的 TypeScript），再将公开的 `@prismshadow/penguin-core` 所提供的 `penguin-kit` 放在 PATH 中（已测试 0.2.23）。在 GitHub Actions 中使用仓库自带的 `GITHUB_REPOSITORY`；本机发布时将它设为实际的 `owner/repository`。在本目录运行 `npm run release:handlers -- <新标签> csv diff`；省略目标会生成表中所有插件。每次使用新的发布标签，并更新清单版本。
 
 `dist/<新标签>/` 中每个 `.tgz` 只含一个声明 `readExtensions` 的工作台。将生成的独立包、`packages.json` 和 `index.json` 放在同一个 GitHub Release。索引从该工作台的声明生成 `preview-<扩展名>` 关键词，带 GitHub 通道、大小和 SHA-512 完整性值。关键词只用于发现，文件实际交给已安装工作台声明的格式。只读是默认行为，只有 CSV、JSON、YAML、TOML 和字幕工作台声明了 `editText: true`。添加格式只改发布侧和插件索引，不需要在 Web 维护格式表。
 
