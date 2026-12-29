@@ -55,7 +55,7 @@ async function pack(target, reader, publish = false) {
     const name = manifest.name = target+"-preview";
     delete manifest.penguin.appCenter;
     manifest.penguin.modules[0].contributes["WebModule.sessionTabs"] = [{
-      id:name+".main", key:"main", title, titleZh, readExtensions:ext, editText:reader.editText,
+      id:name+".main", key:"main", title, titleZh, isolated:true, readExtensions:ext, editText:reader.editText,
       renderer:{iframe:{src:"ui/index.html"}}
     }];
     assets["index.ts"] = await readFile(root+"/index.ts");

@@ -2,6 +2,44 @@ import { zh, extension } from "./tools.js";
 export const pictureTypes = new Set(["png","jpg","jpeg","webp","bmp","avif","ico"]);
 export const media = new Set(["mp4","webm","mov","m4v","mp3","ogg","wav","m4a","flac","oga","opus"]);
 export const maxSize = 24 * 1024 * 1024;
+// Only the trusted standalone Desk understands file URLs. Embedded readers receive
+// a single selection and opaque operations on it from the Workbench SDK.
+export function selection(ctx) {
+  if (typeof ctx.read!=="function") throw Error(zh("请更新文件预览宿主。","Update the preview host."));
+  let revision;
+  const save=async text=>{
+    if (!revision) throw Error("Missing file version");
+    revision=await ctx.saveText(text,revision);
+    if (!revision) throw Error(zh("请重新打开文件核对已保存版本。","Reopen the file to check the saved version."));
+  };
+  const key=path=>"file-desk:"+JSON.stringify([ctx.scope,path]);
+  return {
+    name:ctx.name,path:ctx.path,ext:extension(ctx.name),scope:ctx.scope,key:key(ctx.path),
+    latest:()=>ctx.version,changes:ctx.changes,next:()=>selection(ctx),
+    get revision() { return revision; },
+    get save() { return !ctx.readOnly && ctx.saveText && revision ? save : null; },
+    async read(signal) {
+      signal?.throwIfAborted();
+      const snapshot=await ctx.read();
+      signal?.throwIfAborted();
+      revision=snapshot.revision;
+      return snapshot.file;
+    },
+    cite:ctx.addReference && (ref=>ctx.addReference(ref.anchor,
+      [ref.context,ref.excerpt].filter(Boolean).join("\n").slice(0,3000),revision)),
+    pin:ctx.pin,
+    reopen({path}) {
+      return {path,ext:extension(path),key:key(path),async read(signal) {
+        signal.throwIfAborted();
+        const snapshot=await ctx.readPinned(path);
+        signal.throwIfAborted();
+        this.revision=snapshot.revision;
+        return snapshot.file;
+      }};
+    }
+  };
+}
+
 export function workspace(ctx, sdk) {
   const url = new URL(ctx.fileUrl, location.href);
   if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol) ||

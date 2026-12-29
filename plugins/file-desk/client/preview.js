@@ -1,5 +1,5 @@
-import * as sdk from "../sdk/workbench.js";
-import { workspace, tooLarge, maxSize } from "./source.js";
+import { onFileContext } from "../sdk/workbench.js";
+import { selection, tooLarge, maxSize } from "./source.js";
 import { action, byId, el, zh } from "./tools.js";
 
 // A file selection is the lifetime of this document. Files owns the path, switching
@@ -20,10 +20,10 @@ export function preview(read, input = "bytes") {
     if (recover) problem.append(action(zh("下载草稿","Download draft"),recover));
   };
 
-  sdk.onFileContext(async context => {
+  onFileContext(async context => {
     try {
       const copyLabel = zh("复制引用","Copy reference");
-      const source = workspace(context, sdk);
+      const source = selection(context);
       const key = "place:" + source.key;
       let spot = {};
       try { spot = JSON.parse(sessionStorage.getItem(key)) || {}; } catch {}
@@ -41,11 +41,11 @@ export function preview(read, input = "bytes") {
           output.textContent = label || "";
           output.onclick = download || null;
           cite.hidden = !reference || !view.source.cite;
-          cite.onclick = () => {
+          cite.onclick = async () => {
             const ref=reference();
             if (!ref) return;
             try {
-              view.source.cite(ref);
+              await view.source.cite(ref);
               status(zh("已加入草稿，尚未发送","Added to draft, not sent"));
             } catch { warn(zh("无法加入草稿，请复制引用。","Could not stage the reference. Copy it instead.")); }
           };
@@ -57,6 +57,7 @@ export function preview(read, input = "bytes") {
             const excerpt = [ref.context,ref.excerpt].filter(Boolean).join("\n");
             const text = "@" + source.path + ref.anchor + (excerpt ? "\n" + excerpt.slice(0,3000) : "");
             try {
+              if (document.featurePolicy?.allowsFeature("clipboard-write")===false) throw Error();
               await navigator.clipboard.writeText(text);
               clearTimeout(resetLabel);
               quote.textContent = zh("复制成功","Copied");
@@ -77,10 +78,10 @@ export function preview(read, input = "bytes") {
           view.saveButton.click();
         }
       });
-      if (input === "stream") return read(view);
       status(zh("正在读取…","Loading…"));
       const blob = await source.read(signal);
       if (blob.size > maxSize) throw tooLarge();
+      if (input === "stream") { source.file=blob; signal.throwIfAborted(); return read(view); }
       const data = input !== "bytes" ? blob : new Uint8Array(await blob.arrayBuffer());
       signal.throwIfAborted();
       await read(view, data);

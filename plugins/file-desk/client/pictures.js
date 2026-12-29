@@ -45,8 +45,9 @@ const pinKey=source=>"file-desk:before:"+source.scope;
 function pin(view,current,{paired=false,armed=false}) {
   const armKey=pinKey(view.source);
   const start=paired ? zh("用新版再比","Compare next") : zh("设为旧版","Use as before");
-  const button=action(start,()=>{
+  const button=action(start,async()=>{
     try {
+      await view.source.pin?.(!armed);
       if (armed) sessionStorage.removeItem(armKey);
       else sessionStorage.setItem(armKey,JSON.stringify(bookmark(current)));
       armed=!armed;
