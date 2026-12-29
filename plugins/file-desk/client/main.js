@@ -1,9 +1,9 @@
 import sample from "./Budget.csv";
 import before from "./example/before.png";
 import after from "./example/after.png";
-import { pictureTypes, viewPicture, resumePicture } from "./pictures.js";
+import { viewPicture, resumePicture } from "./pictures.js";
 import { byId, zh, extension } from "./tools.js";
-import { workspace, device, maxSize, tooLarge, media } from "./source.js";
+import { workspace, device, maxSize, tooLarge, media, pictureTypes } from "./source.js";
 import { viewTable } from "./tables.js";
 import { viewWorkbook } from "./workbook.js";
 import { viewDocument } from "./documents.js";

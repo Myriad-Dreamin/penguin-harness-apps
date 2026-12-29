@@ -9,6 +9,8 @@ body.preview {
   --pick:color-mix(in srgb,var(--teal) 13%,var(--bg));
 }
 .preview #problem:empty,.preview #tools:empty,.preview #state:empty { display:none }
+.preview #problem details { overflow-wrap:anywhere; min-width:0 }
+.preview #problem summary { cursor:pointer }
 .preview #tools,.preview footer { padding:.375rem 0;gap:.375rem }
 .preview #tools { padding-top:0 }
 .preview footer { padding-bottom:0 }

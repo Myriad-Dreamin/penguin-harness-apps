@@ -1,6 +1,6 @@
 import * as sdk from "../sdk/workbench.js";
 import { workspace, tooLarge, maxSize } from "./source.js";
-import { byId, zh } from "./tools.js";
+import { byId, el, zh } from "./tools.js";
 
 // A file selection is the lifetime of this document. Files owns the path, switching
 // files, source editing and downloads of the original. Nothing opens on its own.
@@ -70,7 +70,11 @@ export function preview(read, input = "bytes") {
     } catch (error) {
       if (signal.aborted) return;
       status("");
-      warn(error.message || zh("无法预览文件。","Cannot preview this file."));
+      quote.hidden = output.hidden = true;
+      const info = el("details");
+      info.append(el("summary",zh("无法预览，查看原因","Cannot preview. Show details")),
+        el("p",String(error?.message || error).slice(0,500)));
+      byId("problem").replaceChildren(info);
     }
   });
 }

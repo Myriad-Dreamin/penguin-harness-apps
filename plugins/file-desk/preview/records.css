@@ -1,0 +1,10 @@
+.preview .records button {
+  display:block; width:100%; padding:.55rem .6rem; border:0;
+  border-bottom:1px solid var(--line); border-radius:0;
+  text-align:start; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.records button[aria-pressed=true] { background:var(--pick) }
+.records b { color:var(--muted); font-weight:500 }
+.records button[aria-pressed=true] b { color:var(--teal) }
+.records span { display:block; margin-top:.15rem; line-height:1.5; user-select:text }
+.records { font-variant-numeric:tabular-nums }

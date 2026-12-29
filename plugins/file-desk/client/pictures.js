@@ -1,10 +1,9 @@
 import { createStore, get, set, del } from "idb-keyval";
 import { el, action, zh } from "./tools.js";
-import { maxSize, tooLarge } from "./source.js";
+import { maxSize, tooLarge, pictureTypes } from "./source.js";
 import { png } from "./media.js";
 import { move, selection, reference } from "./region.js";
 
-export const pictureTypes = new Set(["png","jpg","jpeg","webp"]);
 const reviews = createStore("file-desk","comparisons");
 const localKey = "local:"+location.pathname;
 
@@ -65,7 +64,7 @@ function single(view,current,armed,openLocal) {
   const {source,tools,signal}=view;
   if (source.key) tools.append(pin(view,current,{armed}));
   else {
-    const input=el("input","",{type:"file",accept:"image/png,image/jpeg,image/webp",hidden:true});
+    const input=el("input","",{type:"file",accept:"image/png,image/jpeg,image/webp,image/bmp,image/avif,image/x-icon",hidden:true});
     input.onchange=()=>{if (!signal.aborted && input.files.length) openLocal([source.file,input.files[0]]);};
     tools.append(input,action(zh("选新版对照","Compare with…"),()=>input.click()));
     view.detail(size(current));

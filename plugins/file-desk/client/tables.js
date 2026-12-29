@@ -97,7 +97,7 @@ export function viewTable(view, bytes, book) {
       field.value = zh("已选 ","Selected ")+((bottom-top+1)*(right-left+1))+zh(" 格"," cells");
       if (count) field.value += zh(" · 合计 "," · Sum ")+Number(sum.toPrecision(12));
     }
-    view.detail(summary + (anchor ? "" : zh(" · Shift 点选区域"," · Shift-click for range")));
+    view.detail(model.note || (summary + (anchor ? "" : zh(" · Shift 点选区域"," · Shift-click for range"))));
   }
   const leftCols=action("←",()=>select(r,c-24)), rightCols=action("→",()=>select(r,c+24));
   leftCols.title=zh("前 24 列","Previous columns");
@@ -146,11 +146,11 @@ export function viewTable(view, bytes, book) {
     if (e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); select(r+1,c); }
   };
   bar.append(ref,field);
-  if (book) tools.append(sheet);
+  if (book && (model.export || book.names.length > 1)) tools.append(sheet);
   tools.append(search,arrow,prev,tail,next,leftCols,rightCols,bar);
   view.show(grid);
   view.status("");
-  if (book) {
+  if (book && model.export) {
     view.publish(excerpt,zh("导出此表","Export sheet"),()=>{
       download(stem(source.name)+"-"+sheet.value+".csv",model.export(),"text/csv;charset=utf-8");
     });

@@ -1,4 +1,5 @@
 import { zh, extension } from "./tools.js";
+export const pictureTypes = new Set(["png","jpg","jpeg","webp","bmp","avif","ico"]);
 export const media = new Set(["mp4","webm","mov","m4v","mp3","ogg","wav","m4a","flac","oga","opus"]);
 export const maxSize = 24 * 1024 * 1024;
 export function workspace(ctx, sdk) {

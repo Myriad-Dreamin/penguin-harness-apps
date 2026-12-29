@@ -1,0 +1,59 @@
+import { action, el, zh } from "./tools.js";
+
+export function text(bytes) {
+  return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+}
+
+// The selected record, not its position in the filtered results, owns the citation.
+export function records(view, entries, note = "") {
+  if (entries.length > 10000) throw Error(zh("条目超过 1 万项。","More than 10,000 entries."));
+  if (!entries.length) {
+    view.status(zh("没有可预览的条目。","Nothing to preview."));
+    return;
+  }
+  const label = zh("查找","Find");
+  const filter = el("input","",{type:"search",ariaLabel:label,placeholder:label});
+  const prev = action(zh("上页","Prev"),()=>page(offset-40));
+  const next = action(zh("下页","Next"),()=>page(offset+40));
+  const list = el("div","",{className:"records"});
+  let visible = entries, active, offset = 0;
+  function select(item, row) {
+    active?.setAttribute("aria-pressed","false");
+    active = row;
+    row.setAttribute("aria-pressed","true");
+    view.publish(()=>({anchor:item.anchor,excerpt:[item.title,item.body].filter(Boolean).join("\n")}));
+    view.remember({entry:entries.indexOf(item),revision:view.source.revision});
+  }
+  function page(start, pick = start) {
+    offset = start;
+    prev.hidden = next.hidden = visible.length <= 40;
+    prev.disabled = start === 0;
+    const end = Math.min(start+40,visible.length);
+    next.disabled = end === visible.length;
+    list.replaceChildren();
+    view.stage.scrollTop = 0;
+    view.detail(visible.length ? (start+1)+"–"+end+" / "+visible.length : zh("没有匹配项","No matches"));
+    if (!visible.length) view.publish(null);
+    for (let i=start; i<end; i++) {
+      const item = visible[i];
+      const row = action("",()=>select(item,row));
+      row.setAttribute("aria-pressed","false");
+      row.append(el("b",item.title));
+      if (item.body) row.append(el("span",item.body));
+      list.append(row);
+      if (i === pick) select(item,row);
+    }
+    if (pick > start) active?.scrollIntoView({block:"nearest"});
+  }
+  filter.oninput = () => {
+    const term = filter.value.trim().toLocaleLowerCase();
+    visible = term ? entries.filter(e=>[e.title,e.body].some(s=>s?.toLocaleLowerCase().includes(term))) : entries;
+    page(0);
+  };
+  view.tools.append(filter,prev,next);
+  view.show(list);
+  view.status(note);
+  const index = view.source.revision && view.spot.revision === view.source.revision &&
+    Number.isInteger(view.spot.entry) && entries[view.spot.entry] ? view.spot.entry : 0;
+  page(index-index%40,index);
+}
