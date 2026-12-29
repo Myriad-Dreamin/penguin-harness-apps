@@ -12,6 +12,7 @@
     "@e965/xlsx": "0.20.3",
     "@meshesha/pptxjs": "2.0.0",
     "@plussub/srt-vtt-parser": "2.0.5",
+    "diff": "10.0.1",
     "dompurify": "3.5.2",
     "esbuild": "0.27.7",
     "fflate": "0.8.4",

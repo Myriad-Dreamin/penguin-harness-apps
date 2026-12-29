@@ -8,3 +8,7 @@
 .records button[aria-pressed=true] b { color:var(--teal) }
 .records span { display:block; margin-top:.15rem; line-height:1.5; user-select:text }
 .records { font-variant-numeric:tabular-nums }
+.records .patch { display:block; margin-top:.35rem; font-size:.8125rem }
+.records .patch span { margin:0; padding-inline:.25rem }
+.records .insert { background:color-mix(in srgb,#1aab71 14%,transparent) }
+.records .remove { background:color-mix(in srgb,#e65155 14%,transparent) }

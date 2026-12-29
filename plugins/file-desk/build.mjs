@@ -16,6 +16,7 @@ const desktop = {
 };
 const readers = {
   ...desktop,
+  diff: { title:"Patch review", titleZh:"补丁审阅", ext:["diff","patch"], module:"diff", render:"viewDiff", deps:["diff"] },
   zip: { title:"ZIP contents", titleZh:"压缩包目录", ext:["zip","jar","war","ear","aar","apk","aab","ipa","vsix","xpi","whl","nupkg","kmz"], module:"zip", render:"viewZip", deps:["fflate"] },
   tar: { title:"TAR contents / gzip text", titleZh:"TAR 目录 / Gzip 文本", ext:["tar","tgz","gz"], module:"tar", render:"viewTar", deps:["modern-tar"] },
   xml: { title:"XML elements", titleZh:"XML 元素", ext:["xml","rss","atom","xsd","xsl","xslt","gpx","kml"], module:"xml", render:"viewXML", deps:[] },

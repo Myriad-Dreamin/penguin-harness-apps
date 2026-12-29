@@ -5,7 +5,7 @@ export function text(bytes) {
 }
 
 // The selected record, not its position in the filtered results, owns the citation.
-export function records(view, entries, note = "") {
+export function records(view, entries, note = "", renderBody) {
   if (entries.length > 10000) throw Error(zh("条目超过 1 万项。","More than 10,000 entries."));
   if (!entries.length) {
     view.status(zh("没有可预览的条目。","Nothing to preview."));
@@ -39,7 +39,7 @@ export function records(view, entries, note = "") {
       const row = action("",()=>select(item,row));
       row.setAttribute("aria-pressed","false");
       row.append(el("b",item.title));
-      if (item.body) row.append(el("span",item.body));
+      if (item.body) row.append(renderBody ? renderBody(item) : el("span",item.body));
       list.append(row);
       if (i === pick) select(item,row);
     }
