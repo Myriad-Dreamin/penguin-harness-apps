@@ -8,7 +8,7 @@ import { media, pictureTypes } from "./client/source.js";
 const desktop = {
   csv: { title:"CSV / TSV table", titleZh:"CSV / TSV 表格", ext:["csv","tsv"], module:"csv", render:"viewCsv", worker:"sheet", editText:true, deps:["papaparse"] },
   pictures: { title:"Image comparison", titleZh:"截图对照", ext:[...pictureTypes], module:"pictures", render:"viewPicture", input:"image", deps:["idb-keyval"] },
-  workbook: { title:"Workbook", titleZh:"工作簿", ext:["xlsx","xls","xlsm","xlsb","ods"], module:"workbook", render:"viewWorkbook", deps:["@e965/xlsx","fflate","papaparse"] },
+  workbook: { title:"Workbook", titleZh:"工作簿", ext:["xlsx","xls","xlsm","xlsb","ods"], module:"workbook", render:"viewSheets", worker:"sheets", deps:["@e965/xlsx","fflate","papaparse"] },
   docx: { title:"Word document", titleZh:"文档", ext:["docx"], module:"documents", render:"viewWord", deps:["mammoth","dompurify","fflate"] },
   pdf: { title:"PDF", ext:["pdf"], module:"documents", render:"viewPDF", deps:["pdfjs-dist"] },
   pptx: { title:"Slides", titleZh:"幻灯片", ext:["pptx"], module:"documents", render:"viewSlides", deps:["@meshesha/pptxjs","fflate"] },

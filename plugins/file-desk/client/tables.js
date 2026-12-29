@@ -8,9 +8,10 @@ export function viewTable(view, bytes, book, parsed) {
   const editable = !book && (!source.key || source.save);
   const sheet = el("select","",{ariaLabel:zh("工作表","Sheet")});
   for (const name of book?.names || []) sheet.add(new Option(name,name));
-  if (book && Number.isInteger(view.spot.tab) && book.names[view.spot.tab]) sheet.selectedIndex=view.spot.tab;
+  if (book && book.names.includes(view.spot.sheet)) sheet.value=view.spot.sheet;
+  else if (book && Number.isInteger(view.spot.tab) && book.names[view.spot.tab]) sheet.selectedIndex=view.spot.tab;
   let model = book ? book.read(sheet.value) : parsed || delimited(bytes,source.ext);
-  let keys = !book && source.revision ? tableKeys(model) : null;
+  let keys = (!book || model.info) && source.revision ? tableKeys(model) : null;
   let detached=false, locked=false;
   const grid = el("table","",{className:"grid",role:"grid"});
   const ref = el("b"), bar = el("div","",{className:"line"});
@@ -29,12 +30,15 @@ export function viewTable(view, bytes, book, parsed) {
     const {top,left,bottom,right,label} = range();
     let text = "";
     for (let y=top; y<=bottom && text.length<3000; ++y) {
-      for (let x=left; x<=right && text.length<3000; ++x) text += (x===left?"":"\t")+model.get(y,x);
+      for (let x=left; x<=right && text.length<3000; ++x) text += (x===left?"":"\t")+(model.info?.(y,x) ?? model.get(y,x));
       if (y<bottom) text+="\n";
     }
     const id=!anchor && keys?.at(r,c);
-    return {anchor:"#"+(book?sheet.value+"!":"")+label,excerpt:text,
-      context:id ? JSON.stringify({[id.key]:id.value, column:id.field}) : ""};
+    const title=book?encodeURIComponent(sheet.value).replaceAll("!","%21")+"!":"";
+    const anchor="#"+title+label;
+    return {anchor:anchor.length<=256?anchor:"#sheet="+(sheet.selectedIndex+1)+"&range="+label,
+      excerpt:text,context:[book && JSON.stringify({sheet:sheet.value,range:label}),
+        id && JSON.stringify({[id.key]:id.value,column:id.field})].filter(Boolean).join("\n")};
   }
   const prev = action(zh("上屏","Prev"),() => select(r-60,c));
   const next = action(zh("下屏","Next"),() => select(r+60,c));
@@ -55,7 +59,13 @@ export function viewTable(view, bytes, book, parsed) {
         const line=el("tr");
         line.append(el("th",String(y+1),{scope:"row"}));
         for (let x=start;x<end;x++) {
-          const td=el("td",model.get(y,x),{tabIndex:-1});
+          const td=el("td",model.get(y,x).slice(0,1024),{tabIndex:-1});
+          if (model.formula?.(y,x)) {
+            const info=model.info(y,x);
+            td.title=info.slice(0,2048);
+            td.classList.add("formula");
+            if (!td.textContent) td.textContent=info.slice(0,1024);
+          }
           td.dataset.cell=address(y,x);
           td.onmousedown=e=>{if (e.shiftKey) e.preventDefault();};
           td.onclick=e=>select(y,x,e.shiftKey);
@@ -81,7 +91,7 @@ export function viewTable(view, bytes, book, parsed) {
       }
     }
     ref.textContent = detached?"—":label;
-    field.value = detached?"":model.get(r,c);
+    field.value = detached?"":(model.info?.(r,c) ?? model.get(r,c));
     field.ariaLabel = zh("单元格内容","Cell value");
     field.readOnly = detached || !editable || !!anchor || locked || !!view.saving;
     prev.disabled=first===0;
@@ -111,12 +121,12 @@ export function viewTable(view, bytes, book, parsed) {
     anchor=!detached && extend?(anchor || [r,c]):null;
     if (detached) {
       detached=false;
-      view.publish(excerpt);
+      publish();
       view.status("");
     }
     r=Math.min(model.height-1,Math.max(y,0));
     c=Math.min(model.width-1,Math.max(x,0));
-    view.remember({tab:sheet.selectedIndex,r,c,anchor,revision:source.revision,
+    view.remember({tab:sheet.selectedIndex,sheet:book?sheet.value:undefined,r,c,anchor,revision:source.revision,
       id:anchor ? undefined:keys?.at(r,c)});
     render();
     if (focus) focusCell.focus({preventScroll:true});
@@ -128,7 +138,7 @@ export function viewTable(view, bytes, book, parsed) {
     const total=model.width*model.height;
     for (let offset=1;offset<=total;offset++) {
       const i=(r*model.width+c+offset)%total, y=Math.floor(i/model.width), x=i%model.width;
-      if (model.get(y,x).toLocaleLowerCase().includes(term)) {
+      if ((model.info?.(y,x) ?? model.get(y,x)).toLocaleLowerCase().includes(term)) {
         select(y,x);
         search.focus();
         view.status("");
@@ -142,6 +152,8 @@ export function viewTable(view, bytes, book, parsed) {
     try {
       model=book.read(sheet.value);
       sheet.dataset.active=sheet.value;
+      keys=model.info && source.revision ? tableKeys(model) : null;
+      publish();
       block="";
       select(0,0);
       view.status("");
@@ -157,78 +169,86 @@ export function viewTable(view, bytes, book, parsed) {
     if (e.key==="Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); select(r+1,c); }
   };
   bar.append(ref,field);
-  if (book && (model.export || book.names.length > 1)) tools.append(sheet);
+  if (book && (model.info || model.export || book.names.length > 1)) tools.append(sheet);
   tools.append(search,arrow,prev,tail,next,leftCols,rightCols,bar);
   view.show(grid);
   view.status("");
-  if (book && model.export) {
-    view.publish(excerpt,zh("导出此表","Export sheet"),()=>{
-      download(stem(source.name)+"-"+sheet.value+".csv",model.export(),"text/csv;charset=utf-8");
-    });
-  } else {
-    view.publish(excerpt);
-    if (editable) {
-      const copy=()=>download(stem(source.name)+"-edit."+source.ext,model.serialize(),"text/plain;charset=utf-8");
-      function discard() {
-        if (source.key) try { sessionStorage.removeItem(source.key); } catch {}
-      }
-      function draft() {
-        view.changed(model.changes.size);
-        if (!source.key) return;
-        if (!model.changes.size) { discard(); return; }
-        try {
-          const data=JSON.stringify({etag:source.revision, edits:[...model.changes]});
-          if (data.length > 160000) throw Error();
-          sessionStorage.setItem(source.key,data);
-        } catch {
-          discard();
-          view.warn(zh("无法在切换时保留草稿，请先保存或下载。","Save before switching: this draft cannot be kept."),copy);
-        }
-      }
-      view.editor({ get table(){return model;}, serialize:()=>model.serialize(),copy,discard,
-        accepted() {
-          discard();
-          if (signal.aborted) return;
-          model=delimited(new TextEncoder().encode(model.serialize()),source.ext);
-          keys=tableKeys(model);
-          block="";
-          select(r,c,!!anchor,false);
-        },
-        lock(value) { locked=value; field.readOnly=value || detached || !!anchor; }
+  function publish() {
+    if (model.partial) return view.publish(null);
+    if (book && model.export) {
+      view.publish(excerpt,zh("导出此表","Export sheet"),()=>{
+        download(stem(source.name)+"-"+sheet.value+".csv",model.export(),"text/csv;charset=utf-8");
       });
-      if (source.save) {
-        const saveCopy = action(zh("另存副本","Save copy"),copy);
-        bar.append(saveCopy);
+    } else view.publish(excerpt);
+  }
+  publish();
+  if (editable) {
+    const copy=()=>download(stem(source.name)+"-edit."+source.ext,model.serialize(),"text/plain;charset=utf-8");
+    function discard() {
+      if (source.key) try { sessionStorage.removeItem(source.key); } catch {}
+    }
+    function draft() {
+      view.changed(model.changes.size);
+      if (!source.key) return;
+      if (!model.changes.size) { discard(); return; }
+      try {
+        const data=JSON.stringify({etag:source.revision, edits:[...model.changes]});
+        if (data.length > 160000) throw Error();
+        sessionStorage.setItem(source.key,data);
+      } catch {
+        discard();
+        view.warn(zh("无法在切换时保留草稿，请先保存或下载。","Save before switching: this draft cannot be kept."),copy);
       }
-      field.oninput=()=>{
-        if (field.readOnly) return;
-        model.set(r,c,field.value);
-        focusCell.textContent=field.value;
-        focusCell.classList.toggle("changed",model.changed(r,c));
-        draft();
-      };
-      if (source.key) {
-        try {
-          const cached=JSON.parse(sessionStorage.getItem(source.key));
-          if (!cached && source.revision && sessionStorage.getItem("saved:"+source.key)===source.revision) {
-            view.status(zh("已保存","Saved"));
-          }
-          if (cached && cached.etag===source.revision) {
-            model.restore(cached.edits);
-            view.changed(model.changes.size);
-            if (model.changes.size) view.status(zh("已恢复未保存草稿","Draft restored"));
-          } else if (cached) view.warn(zh("原件已更新，旧草稿未套用。","File changed; previous draft was not applied."),
-            ()=>download(stem(source.name)+"-edits.json",JSON.stringify(cached,null,2),"application/json"));
-        } catch {}
-      }
+    }
+    view.editor({ get table(){return model;}, serialize:()=>model.serialize(),copy,discard,
+      accepted() {
+        discard();
+        if (signal.aborted) return;
+        model=delimited(new TextEncoder().encode(model.serialize()),source.ext);
+        keys=tableKeys(model);
+        block="";
+        select(r,c,!!anchor,false);
+      },
+      lock(value) { locked=value; field.readOnly=value || detached || !!anchor; }
+    });
+    if (source.save) {
+      const saveCopy = action(zh("另存副本","Save copy"),copy);
+      bar.append(saveCopy);
+    }
+    field.oninput=()=>{
+      if (field.readOnly) return;
+      model.set(r,c,field.value);
+      focusCell.textContent=field.value;
+      focusCell.classList.toggle("changed",model.changed(r,c));
+      draft();
+    };
+    if (source.key) {
+      try {
+        const cached=JSON.parse(sessionStorage.getItem(source.key));
+        if (!cached && source.revision && sessionStorage.getItem("saved:"+source.key)===source.revision) {
+          view.status(zh("已保存","Saved"));
+        }
+        if (cached && cached.etag===source.revision) {
+          model.restore(cached.edits);
+          view.changed(model.changes.size);
+          if (model.changes.size) view.status(zh("已恢复未保存草稿","Draft restored"));
+        } else if (cached) view.warn(zh("原件已更新，旧草稿未套用。","File changed; previous draft was not applied."),
+          ()=>download(stem(source.name)+"-edits.json",JSON.stringify(cached,null,2),"application/json"));
+      } catch {}
     }
   }
   if (view.trackVersion && Number.isInteger(spot.r) && spot.revision!==source.revision) {
-    const place=keys?.find(spot.id);
+    const sameSheet=!book || spot.sheet===sheet.value;
+    const place=sameSheet && keys?.find(spot.id);
     if (place) {
       select(place.r,place.c,false,false);
       if (spot.r!==r || spot.c!==c)
         view.status(spot.id.value+" · "+address(spot.r,spot.c)+" → "+address(r,c));
+    } else if (book && sameSheet && !spot.id && spot.r<model.height && spot.c<model.width &&
+        (!spot.anchor || (spot.anchor[0]<model.height && spot.anchor[1]<model.width))) {
+      anchor=spot.anchor;
+      select(spot.r,spot.c,!!anchor,false);
+      view.status(zh("按工作表名和地址定位，请核对内容","Located by sheet and address. Check the contents."));
     } else {
       detached=true;
       view.publish(null);

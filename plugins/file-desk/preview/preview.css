@@ -33,6 +33,7 @@ body.preview {
   background:color-mix(in srgb,var(--fg) 4%,var(--bg));
 }
 .preview .grid td.range { background:var(--pick) }
+.preview .grid td.formula::before { content:"ƒx "; color:var(--teal);font-style:italic }
 .preview #citation { flex:none;width:100% }
 .preview #detail,.preview #state { font-size:.75rem; line-height:1.4 }
 .preview .modes { flex-wrap:wrap }

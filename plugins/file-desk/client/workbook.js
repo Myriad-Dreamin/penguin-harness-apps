@@ -1,28 +1,46 @@
-import { library, zh } from "./tools.js";
-import { checkArchive } from "./archive.js";
-import { checkGrid, exportSheet } from "./sheet.js";
+import { library, el, zh } from "./tools.js";
+import { exportSheet } from "./sheet.js";
+import { at, describe, readBook, compareBooks } from "./book.js";
 import { viewTable } from "./tables.js";
+import { review } from "./review.js";
 
 export async function viewWorkbook(view, bytes) {
-  const book = await workbook(bytes, view.source.ext);
-  return viewTable(view, null, book);
+  await library("xlsx");
+  render(view,readBook(XLSX,bytes,view.source.ext));
 }
 
-async function workbook(bytes, ext) {
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) checkArchive(bytes);
-  else if (ext !== "xls" || bytes[0] !== 0xd0 || bytes[1] !== 0xcf) {
-    throw Error(zh("此工作簿格式不匹配。","This file is not a supported workbook."));
-  }
-  await library("xlsx");
-  const book = XLSX.read(bytes, {type:"array",cellHTML:false,cellFormula:false,cellStyles:false});
-  const names = book.SheetNames.filter((_, i) => !book.Workbook?.Sheets?.[i]?.Hidden);
-  if (!names.length) throw Error(zh("没有可见工作表。","No visible sheets."));
-  return { names, read(name) {
-    const ws = book.Sheets[name];
-    const end = XLSX.utils.decode_range(ws["!ref"] || "A1").e;
-    const width = end.c+1, height = end.r+1;
-    checkGrid(height,width);
-    const rows = XLSX.utils.sheet_to_json(ws, {header:1,raw:false,range:{s:{r:0,c:0},e:end},defval:""});
-    return { width, height, get:(r,c) => String(rows[r]?.[c] ?? ""), export:() => exportSheet(rows) };
-  }};
+export function viewSheets(view,file) {
+  return review(view,file,{render,compare,binary:true});
+}
+
+function render(view,sheets) {
+  const book={
+    names:sheets.map(s=>s.name),
+    read(name) {
+      const sheet=sheets.find(s=>s.name===name);
+      const {width,height,partial}=sheet;
+      const get=(r,c)=>at(sheet,r,c)?.value ?? "";
+      const info=(r,c)=>describe(at(sheet,r,c));
+      return {width,height,get,info,partial,formula:(r,c)=>at(sheet,r,c)?.formula,
+        note:partial ? zh("只读样本 · 仅左上 ","Sample only · top left ")+height+" × "+width : "",
+        export:partial?null:()=>exportSheet(Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>get(y,x))))};
+    }
+  };
+  viewTable(view,null,book);
+}
+
+function compare(a,b) {
+  const {formulas,values,added,removed,examples,partial}=compareBooks(a,b);
+  const box=el("section","",{className:"delta"});
+  const summary=[
+    partial && zh("部分工作表仅比较样本","Some sheets sampled"),
+    formulas && formulas+zh(" 个公式变更"," formula changes"),
+    values && values+zh(" 个值变更"," value changes"),
+    added && "+"+added+zh(" 张表"," sheets"),
+    removed && "−"+removed+zh(" 张表"," sheets"),
+    !examples.length && zh("可见公式和存储值相同","Same visible formulas and stored values")
+  ].filter(Boolean);
+  box.append(el("b",summary.join(" · ")));
+  for (const line of examples) box.append(el("div",line));
+  return box;
 }
