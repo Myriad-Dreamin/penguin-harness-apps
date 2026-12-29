@@ -11,7 +11,13 @@ export function column(i) {
   return label;
 }
 
-export function delimited(bytes, ext) {
+export async function parseFile(file,ext) {
+  return parseTable(new Uint8Array(await file.arrayBuffer()),ext);
+}
+export function delimited(bytes,ext) {
+  return tableModel(parseTable(bytes,ext));
+}
+function parseTable(bytes, ext) {
   const bom = bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191;
   let raw;
   try { raw = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
@@ -32,6 +38,10 @@ export function delimited(bytes, ext) {
   if (rows.length && starts.at(-2) === raw.length && raw.endsWith(newline)) { rows.pop(); starts.pop(); }
   if (!rows.length) { rows.push([""]); starts.push(0); }
 
+  return {rows,starts,raw,width,bom,delimiter,newline};
+}
+
+export function tableModel({rows,starts,raw,width,bom,delimiter,newline}) {
   const changes = new Map();
   const index = (r,c) => r * width + c;
   function get(r,c) { return changes.get(index(r,c)) ?? rows[r][c] ?? ""; }

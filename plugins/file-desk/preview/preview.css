@@ -56,3 +56,14 @@ body.preview {
 }
 .preview .delta b { color:var(--teal) }
 .preview #check { margin-inline-start:auto }
+
+.preview .partial { padding:.5rem 0; overflow-wrap:anywhere }
+.preview .partial pre {
+  font:.8125rem/1.5 ui-monospace,monospace; white-space:pre-wrap; tab-size:4;
+  direction:ltr; unicode-bidi:plaintext; user-select:text;
+}
+.preview .partial summary { cursor:pointer; color:var(--teal) }
+.preview .partial small { color:var(--muted) }
+.preview .edit textarea { min-height:3.2rem; resize:vertical }
+.preview .records button.edited { border-inline-start:3px solid var(--teal) }
+.preview #comparison .actions { max-width:100% }

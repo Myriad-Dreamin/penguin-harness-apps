@@ -28,14 +28,24 @@ export function workspace(ctx, sdk) {
     get revision() { return revision; },
     get save() { return writable && revision ? save : null; },
     async read(signal) {
-      const response = await fetch(url, { mode: "same-origin", cache: "no-store", signal, redirect: "error" });
+      const timeout=AbortSignal.timeout(15000);
+      const response = await fetch(url, { mode: "same-origin", cache: "no-store",
+        signal:signal?AbortSignal.any([signal,timeout]):timeout, redirect: "error" });
       if (!response.ok || response.status === 206) throw Error(zh("不能读取完整文件。", "Could not read the complete file."));
       revision = response.headers.get("etag");
       if (Number(response.headers.get("content-length")) > maxSize) {
         await response.body?.cancel();
         throw tooLarge();
       }
-      return response.blob();
+      // Content-Length may be missing or describe compressed bytes.
+      let total=0;
+      const parts=[];
+      if (response.body) for await (const part of response.body) {
+        total+=part.byteLength;
+        if (total>maxSize) throw tooLarge();
+        parts.push(part);
+      }
+      return new Blob(parts,{type:response.headers.get("content-type") || ""});
     },
     cite: ctx.addReference ? ref => ctx.addReference(ref.anchor, [ref.context,ref.excerpt].filter(Boolean).join("\n"),revision)
       : inline && sdk.addChatReference && (ref => sdk.addChatReference({ ...ref, path:ctx.path })),

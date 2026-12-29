@@ -1,5 +1,5 @@
 export const byId = id => document.getElementById(id);
-export const zh = (chinese, english) => document.documentElement.lang.startsWith("zh") ? chinese : english;
+export const zh = (chinese, english) => (globalThis.document?.documentElement.lang ?? globalThis.readerLanguage ?? "en").startsWith("zh") ? chinese : english;
 export function el(tag, text = "", props = {}) {
   return Object.assign(document.createElement(tag), { textContent: text }, props);
 }

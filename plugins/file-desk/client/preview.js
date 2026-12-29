@@ -54,7 +54,8 @@ export function preview(read, input = "bytes") {
           quote.onclick = async () => {
             const ref = reference();
             if (!ref) return;
-            const text = "@" + source.path + ref.anchor + (ref.excerpt ? "\n" + ref.excerpt.slice(0,3000) : "");
+            const excerpt = [ref.context,ref.excerpt].filter(Boolean).join("\n");
+            const text = "@" + source.path + ref.anchor + (excerpt ? "\n" + excerpt.slice(0,3000) : "");
             try {
               await navigator.clipboard.writeText(text);
               clearTimeout(resetLabel);
@@ -71,7 +72,7 @@ export function preview(read, input = "bytes") {
         }
       };
       window.addEventListener("keydown", event => {
-        if (view.saveButton && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        if (view.saveButton && !view.saveButton.hidden && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
           event.preventDefault();
           view.saveButton.click();
         }
@@ -80,17 +81,18 @@ export function preview(read, input = "bytes") {
       status(zh("正在读取…","Loading…"));
       const blob = await source.read(signal);
       if (blob.size > maxSize) throw tooLarge();
-      const data = input === "image" ? blob : new Uint8Array(await blob.arrayBuffer());
+      const data = input !== "bytes" ? blob : new Uint8Array(await blob.arrayBuffer());
       signal.throwIfAborted();
       await read(view, data);
     } catch (error) {
       if (signal.aborted) return;
       status("");
       cite.hidden = quote.hidden = output.hidden = true;
+      byId("problem").textContent=zh("读取失败，请切回原件或重新选择。","Read failed. Try Original or select again.");
       const info = el("details");
-      info.append(el("summary",zh("无法预览，查看原因","Cannot preview. Show details")),
+      info.append(el("summary",zh("查看原因","Show details")),
         el("p",String(error?.message || error).slice(0,500)));
-      byId("problem").replaceChildren(info);
+      byId("problem").append(info);
     }
   });
 }

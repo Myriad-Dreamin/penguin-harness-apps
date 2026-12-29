@@ -21,8 +21,10 @@ export function records(view, entries, note = "", renderBody) {
     active?.setAttribute("aria-pressed","false");
     active = row;
     row.setAttribute("aria-pressed","true");
+    const entry=entries.indexOf(item);
+    view.onRecord?.(item,row,entry);
     view.publish(()=>({anchor:item.anchor,excerpt:[item.title,item.body].filter(Boolean).join("\n")}));
-    view.remember({entry:entries.indexOf(item),revision:view.source.revision});
+    view.remember({entry,revision:view.source.revision,key:item.stable?item.key:undefined});
   }
   function page(start, pick = start) {
     offset = start;
@@ -33,13 +35,16 @@ export function records(view, entries, note = "", renderBody) {
     list.replaceChildren();
     view.stage.scrollTop = 0;
     view.detail(visible.length ? (start+1)+"–"+end+" / "+visible.length : zh("没有匹配项","No matches"));
-    if (!visible.length) view.publish(null);
+    if (!visible.length || pick<0) {
+      view.publish(null);
+      view.onRecord?.(null,null,-1);
+    }
     for (let i=start; i<end; i++) {
       const item = visible[i];
       const row = action("",()=>select(item,row));
       row.setAttribute("aria-pressed","false");
       row.append(el("b",item.title));
-      if (item.body) row.append(renderBody ? renderBody(item) : el("span",item.body));
+      if (item.body || view.onRecord) row.append(renderBody ? renderBody(item,row) : el("span",item.body));
       list.append(row);
       if (i === pick) select(item,row);
     }
@@ -53,7 +58,15 @@ export function records(view, entries, note = "", renderBody) {
   view.tools.append(filter,prev,next);
   view.show(list);
   view.status(note);
-  const index = view.source.revision && view.spot.revision === view.source.revision &&
-    Number.isInteger(view.spot.entry) && entries[view.spot.entry] ? view.spot.entry : 0;
-  page(index-index%40,index);
+  let index=0;
+  const {spot}=view;
+  if (Number.isInteger(spot.entry)) {
+    if (view.source.revision && spot.revision===view.source.revision && entries[spot.entry])
+      index=spot.entry;
+    else if (view.trackVersion) {
+      index=spot.key ? entries.findIndex(e=>e.stable && e.key===spot.key) : -1;
+      if (index<0) view.status(zh("文件已变，无法确认原选项，请重新选择","File changed. Select the item again."));
+    }
+  }
+  page(index<0?0:index-index%40,index);
 }

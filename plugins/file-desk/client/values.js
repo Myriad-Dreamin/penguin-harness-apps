@@ -1,25 +1,38 @@
 import { zh } from "./tools.js";
 
-// Preserve keys as individual segments. A key "a.b" and a nested a → b never share a path.
-export function fields(root) {
-  const result = [];
-  let labelSize = 0;
-  function visit(value, path) {
-    if (result.length >= 10000 || path.length > 80) throw Error(zh("数据层数或字段过多。","Too many levels or fields."));
-    const container = value && typeof value === "object" && !(value instanceof Date);
-    const keys = container ? Object.keys(value) : null;
-    if (keys?.length) {
-      if (keys.length > 10000) throw Error(zh("字段超过 1 万项。","More than 10,000 fields."));
-      for (const key of keys)
-        visit(value[key],[...path,Array.isArray(value) ? Number(key) : key]);
-      return;
-    }
-    const title = "$"+path.map(k=>"["+JSON.stringify(k)+"]").join("");
-    labelSize += title.length;
-    if (labelSize > 2_000_000) throw Error(zh("字段路径太长。","Field paths are too long."));
-    const body = typeof value === "bigint" ? String(value) : JSON.stringify(value);
-    result.push({title,body,anchor:"#path="+encodeURIComponent(title)});
+export async function readText(file) {
+  if (file.size>2*1024*1024) throw Error(zh("结构化文本超过 2 MiB。","Structured text exceeds 2 MiB."));
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+  if (raw.includes("\0")) throw Error(zh("检测到二进制内容。","Unexpected binary data."));
+  return {raw,bom:bytes[0]===239 && bytes[1]===187 && bytes[2]===191};
+}
+
+export function checkPath(path) {
+  if (path.length>80) throw Error(zh("字段层数超过 80。","More than 80 levels."));
+}
+
+// Retain source spans, not a re-serialized object. In particular, numbers never
+// round-trip through a JS Number, and dotted names are single path segments.
+export function fields(source) {
+  const entries=[], names=new Set();
+  let total=0;
+  function add(path,start,end,scalar=true) {
+    checkPath(path);
+    const title="$"+path.map(k=>"["+JSON.stringify(k)+"]").join("");
+    total+=title.length;
+    if (entries.length>=10000 || total>2_000_000 || title.length>2000)
+      throw Error(zh("字段过多或路径太长。","Too many fields or path too long."));
+    if (names.has(title)) throw Error(zh("字段路径重复。","Duplicate field path."));
+    names.add(title);
+    const body=source.raw.slice(start,end);
+    const pathAnchor="#path="+encodeURIComponent(title);
+    entries.push({title,body,start,end,editable:scalar && end>start && end-start<=65536,
+      key:title,stable:!path.some(Number.isInteger),
+      anchor:pathAnchor.length<=256?pathAnchor:"#entry="+(entries.length+1)});
   }
-  visit(root,[]);
-  return result;
+  return {add,finish(){
+    if (!entries.length) throw Error(zh("没有可读取的字段。","No readable fields."));
+    return {...source,entries};
+  }};
 }

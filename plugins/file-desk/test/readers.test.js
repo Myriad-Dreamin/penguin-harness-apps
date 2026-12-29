@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { zipSync } from "fflate";
 import { contents } from "../client/zip.js";
 import { sample } from "../client/sample.js";
-import { fields } from "../client/values.js";
+import { parseFile } from "../client/json.js";
 import { calendarEntries } from "../client/calendar.js";
 
 globalThis.document = {documentElement:{lang:"en"}};
@@ -22,8 +22,8 @@ test("ZIP citations identify the correct folder, even for an empty member",()=>{
   assert.notEqual(items[0].anchor,items[1].anchor);
   assert.match(items[1].body,/^0 B/);
 });
-test("a dotted key, an array and a literal numeric key have unambiguous paths",()=>{
-  const items = fields({"a.b":0,a:{b:false},b:[null],c:{"0":"#"}});
+test("a dotted key, an array and a literal numeric key have unambiguous paths",async()=>{
+  const {entries:items} = await parseFile(new Blob([JSON.stringify({"a.b":0,a:{b:false},b:[null],c:{"0":"#"}})]),"json");
   assert.deepEqual(items.map(e=>decodeURIComponent(e.anchor)),
     ['#path=$["a.b"]','#path=$["a"]["b"]','#path=$["b"][0]','#path=$["c"]["0"]']);
   assert.deepEqual(items.map(e=>e.body),["0","false","null",'"#"']);

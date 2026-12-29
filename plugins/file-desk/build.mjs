@@ -6,7 +6,7 @@ import { media, pictureTypes } from "./client/source.js";
 
 // Each row builds a different installable Workbench, never a switch inside a shared app.
 const desktop = {
-  csv: { title:"CSV / TSV table", titleZh:"CSV / TSV 表格", ext:["csv","tsv"], module:"csv", render:"viewCsv", editText:true, deps:["papaparse"] },
+  csv: { title:"CSV / TSV table", titleZh:"CSV / TSV 表格", ext:["csv","tsv"], module:"csv", render:"viewCsv", worker:"sheet", editText:true, deps:["papaparse"] },
   pictures: { title:"Image comparison", titleZh:"截图对照", ext:[...pictureTypes], module:"pictures", render:"viewPicture", input:"image", deps:["idb-keyval"] },
   workbook: { title:"Workbook", titleZh:"工作簿", ext:["xlsx","xls","xlsm","xlsb","ods"], module:"workbook", render:"viewWorkbook", deps:["@e965/xlsx","fflate","papaparse"] },
   docx: { title:"Word document", titleZh:"文档", ext:["docx"], module:"documents", render:"viewWord", deps:["mammoth","dompurify","fflate"] },
@@ -21,14 +21,14 @@ const readers = {
   tar: { title:"TAR contents / gzip text", titleZh:"TAR 目录 / Gzip 文本", ext:["tar","tgz","gz"], module:"tar", render:"viewTar", deps:["modern-tar"] },
   xml: { title:"XML elements", titleZh:"XML 元素", ext:["xml","rss","atom","xsd","xsl","xslt","gpx","kml"], module:"xml", render:"viewXML", deps:[] },
   font: { title:"Font specimen", titleZh:"字体试排", ext:["ttf","otf","woff","woff2"], module:"font", render:"viewFont", deps:[] },
-  subtitles: { title:"Subtitles", titleZh:"字幕", ext:["srt","vtt"], module:"subtitles", render:"viewSubtitles", deps:["@plussub/srt-vtt-parser"] },
+  subtitles: { title:"Subtitles", titleZh:"字幕", ext:["srt","vtt"], module:"entries", render:"viewEntries", worker:"subtitles", editText:true, deps:["media-captions"] },
   notebook: { title:"Jupyter notebook", titleZh:"Jupyter 笔记本", ext:["ipynb"], module:"notebook", render:"viewNotebook", deps:[] },
   email: { title:"Email", titleZh:"邮件", ext:["eml"], module:"email", render:"viewEmail", deps:["postal-mime"] },
   calendar: { title:"Calendar", titleZh:"日程", ext:["ics"], module:"calendar", render:"viewCalendar", deps:["ical.js"] },
   contacts: { title:"Contacts", titleZh:"联系人", ext:["vcf","vcard"], module:"calendar", render:"viewContacts", deps:["ical.js"] },
-  json: { title:"JSON values", titleZh:"JSON 数据", ext:["json","geojson","har","jsonl","ndjson"], module:"json", render:"viewJSON", deps:["jsonl-parse-stringify"] },
-  yaml: { title:"YAML values", titleZh:"YAML 数据", ext:["yaml","yml"], module:"yaml", render:"viewYAML", deps:["yaml"] },
-  toml: { title:"TOML values", titleZh:"TOML 数据", ext:["toml"], module:"toml", render:"viewTOML", deps:["smol-toml"] },
+  json: { title:"JSON values", titleZh:"JSON 数据", ext:["json","geojson","har","jsonl","ndjson"], module:"entries", render:"viewEntries", worker:"json", editText:true, deps:["jsonc-parser"] },
+  yaml: { title:"YAML values", titleZh:"YAML 数据", ext:["yaml","yml"], module:"entries", render:"viewEntries", worker:"yaml", editText:true, deps:["yaml"] },
+  toml: { title:"TOML values", titleZh:"TOML 数据", ext:["toml"], module:"entries", render:"viewEntries", worker:"toml", editText:true, deps:["toml-eslint-parser","eslint-visitor-keys"] },
   parquet: { title:"Parquet", ext:["parquet"], module:"parquet", render:"viewParquet", deps:["hyparquet","papaparse"] },
   sqlite: { title:"SQLite", ext:["sqlite","sqlite3","db","db3"], module:"sqlite", render:"viewSQLite", deps:["sql.js","papaparse"] }
 };
@@ -51,7 +51,7 @@ async function pack(target, reader, publish = false) {
   const assets = {};
 
   if (reader) {
-    const { title, titleZh, module, render, ext, input } = reader;
+    const { title, titleZh, module, render, ext, worker, input = worker && 'blob' } = reader;
     const name = manifest.name = target+"-preview";
     delete manifest.penguin.appCenter;
     manifest.penguin.modules[0].contributes["WebModule.sessionTabs"] = [{
@@ -65,6 +65,12 @@ async function pack(target, reader, publish = false) {
     assets["ui/style.css"] = await bundle({
       stdin:{contents:'@import "./workbenches/file-desk/ui/style.css"; @import "./preview/preview.css";'+
         (Object.hasOwn(desktop,target) ? "" : '@import "./preview/records.css";'),loader:"css",resolveDir:process.cwd()}
+    });
+    if (worker) assets["ui/reader.worker.js"] = await bundle({
+      stdin:{resolveDir:process.cwd(),contents:
+        `import { receive } from "./client/worker.js";
+         import { parseFile } from "./client/${worker}.js";
+         receive(parseFile);`}
     });
     assets["ui/main.js"] = await bundle({
       format:"esm", external:["../sdk/workbench.js"],
@@ -82,7 +88,7 @@ async function pack(target, reader, publish = false) {
     ["mammoth","mammoth.browser.min.js","mammoth"],
     ["dompurify","dist/purify.min.js","purify"],
     ["sql.js","dist/sql-wasm-inline.js","sqlite"]
-  ]) if (deps.has(id)) assets["ui/vendor/"+name+".js"] = await readFile("node_modules/"+id+"/"+file);
+  ]) if (deps.has(id) && !(reader?.worker && name==="xlsx")) assets["ui/vendor/"+name+".js"] = await readFile("node_modules/"+id+"/"+file);
 
   if (deps.has("@meshesha/pptxjs")) assets["ui/vendor/pptx.js"] = await bundle({
     stdin:{contents:'export {BASE_CSS,renderToHtml} from "@meshesha/pptxjs";',resolveDir:process.cwd()}, globalName:"PPTX"
