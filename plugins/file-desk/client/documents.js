@@ -1,6 +1,7 @@
 import { action,el,zh,download,stem,library,pager } from "./tools.js";
 import { checkArchive } from "./archive.js";
 import { png } from "./media.js";
+import { pageText, preparePage } from "./pdf.js";
 
 function selection(node) {
   const s = window.getSelection();
@@ -40,35 +41,38 @@ function searchBox(tools,run) {
   input.onkeydown=e=>{if(e.key==="Enter") button.click();};
   tools.append(input,button);
 }
-export async function viewWord(view,bytes) {
-  checkArchive(bytes);
-  await Promise.all([library("mammoth"),library("purify")]);
-  const types = new Set(["image/png","image/jpeg","image/webp","image/gif"]);
-  const doc=await mammoth.convertToHtml({arrayBuffer:bytes.buffer},{
-    externalFileAccess:false,
-    convertImage: image => types.has(image.contentType) ? mammoth.images.dataUri(image) : Promise.resolve([])
-  });
+import { readWord } from "./word-reader.js";
+import { wordPage, annotate, compareWord } from "./word.js";
+import { review } from "./review.js";
+import { parseFile } from "./guard.js";
+
+export async function viewWord(view,file) {
+  await library("purify");
   view.signal.throwIfAborted();
-  const article=el("article");
-  article.append(DOMPurify.sanitize(doc.value,{
-    RETURN_DOM_FRAGMENT:true, ALLOW_DATA_ATTR:false,
-    ALLOWED_TAGS:["p","br","h1","h2","h3","h4","h5","h6","ul","ol","li","b","i","em","strong","s","u","sup","sub","table","tr","td","th","thead","tbody","img","blockquote","pre","code","hr"],
-    ALLOWED_ATTR:["src","alt","rowspan","colspan"]
-  }));
-  searchBox(view.tools,(term,current)=>{
-    const result=findText(article,term,current);
-    view.status(result ? (result.pos+1)+" / "+result.count : zh("未找到","No matches"));
-  });
-  view.show(article);
-  const text=article.innerText;
-  view.publish(()=>{
-    const excerpt=selection(article);
-    const focus=window.getSelection()?.anchorNode?.parentElement?.closest("p,li,h1,h2,h3,h4,h5,h6");
-    const i=[...article.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6")].indexOf(focus);
-    return {anchor:excerpt && i>=0?"#p="+(i+1):"",excerpt};
-  },zh("导出正文","Export text"),()=>download(stem(view.source.name)+".txt",text,"text/plain;charset=utf-8"));
-  view.detail(zh("正文视图 · 选中文字即可引用","Reading view · Select text to quote"));
-  view.status(text.length+zh(" 字符"," characters"));
+  if (file instanceof Blob) {
+    return review(view,file,{binary:true,render,compare:compareWord,
+      decode:async (...args)=>wordPage(await parseFile(...args))});
+  }
+  // Standalone Desk has no worker or versioned Files source.
+  await library("mammoth");
+  const html=await readWord(file);
+  view.signal.throwIfAborted();
+  render(view,wordPage(html));
+
+  function render(view,page) {
+    const {article,rows}=page;
+    searchBox(view.tools,(term,current)=>{
+      const result=findText(article,term,current);
+      if (result) annotation.highlight();
+      view.status(result ? (result.pos+1)+" / "+result.count : zh("未找到","No matches"));
+    });
+    view.show(article);
+    view.detail(zh("正文视图 · 点段落写批注","Reading view · Select a paragraph to comment"));
+    view.status(rows.length+zh(" 段"," paragraphs"));
+    const annotation=annotate(view,page);
+    view.publish(annotation.reference,zh("导出正文","Export text"),
+      ()=>download(stem(view.source.name)+".txt",article.innerText,"text/plain;charset=utf-8"));
+  }
 }
 
 async function pdf(bytes,signal) {
@@ -78,22 +82,30 @@ async function pdf(bytes,signal) {
   const task=pdfjsLib.getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true,useWorkerFetch:false,disableAutoFetch:true});
   signal.addEventListener("abort",()=>task.destroy().catch(()=>{}),{once:true});
   const pdf=await task.promise;
-  let rendering;
+  let rendering, cached;
+  // The page drawing and the search transcript share a single extraction.
+  function read(n) {
+    if (cached?.n!==n) {
+      const data=pdf.getPage(n).then(page=>page.getTextContent()).then(pageText);
+      cached={n,data};
+    }
+    return cached.data;
+  }
   return {
     pages:pdf.numPages,
-    async text(n) {
-      const page=await pdf.getPage(n);
-      const data=await page.getTextContent();
-      return data.items.map(t=>t.str ? t.str+(t.hasEOL?"\n":" ") : "").join("").trim();
-    },
+    async text(n) { return (await read(n)).words; },
     async draw(n) {
       rendering?.cancel();
-      const page=await pdf.getPage(n);
+      const [page,content]=await Promise.all([pdf.getPage(n),read(n)]);
+      signal.throwIfAborted();
       const {width,height}=page.getViewport({scale:1});
       const viewport=page.getViewport({scale:Math.min(2.4,1900/width,2600/height)});
       const canvas=el("canvas","",{className:"sheet",width:Math.ceil(viewport.width),height:Math.ceil(viewport.height)});
       rendering=page.render({canvas,viewport});
       await rendering.promise;
+      if (document.body.classList.contains("preview")) {
+        canvas.activate=await preparePage(n,canvas,content,viewport);
+      }
       return canvas;
     }
   };
@@ -164,17 +176,19 @@ function paged(view,doc,isPDF) {
     const token=++nonce;
     view.status(zh("加载中…","Loading…"));
     view.publish(null);
+    if (isPDF) node?.dispose?.();
     try {
       const [page,words]=await Promise.all([doc.draw(n),doc.text(n)]);
       if (token!==nonce || signal.aborted) {page.dispose?.();return;}
       node?.dispose?.();
       node=page;
-      view.remember({page:n});
       node.classList.toggle(mode,full);
       text.textContent=words;
       transcript.hidden=!words;
       view.show(node,transcript);
       view.stage.scrollTo(0,0);
+      if (isPDF && node.activate) return node.activate(view,text,term);
+      view.remember({page:n});
       view.publish(()=>({anchor:(isPDF?"#page=":"#slide=")+n,excerpt:selection(text) || words.slice(0,1000)}),
         isPDF ? zh("导出本页","Save page") : zh("导出本页文字","Export text"),()=>{
           const name=stem(source.name)+"-"+n;
@@ -194,6 +208,7 @@ function paged(view,doc,isPDF) {
     }
   }
   searchBox(tools,async(term,index)=>{
+    if (isPDF && index && node?.findNext?.(term)) return;
     let n=pages.page;
     const token=nonce;
     try{

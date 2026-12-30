@@ -1,8 +1,10 @@
 import { parseDocument, isScalar, isMap, isSeq } from "yaml";
-import { fields, readText, checkPath } from "./values.js";
+import { fields, readText, kindOf, checkPath } from "./values.js";
 import { zh } from "./tools.js";
+import { parseFile as json } from "./json.js";
 
-export async function parseFile(file) {
+export async function parseFile(file,ext) {
+  if (ext==="json") return json(file,ext);
   const source=await readText(file), output=fields(source);
   const doc=parseDocument(source.raw,{stringKeys:true,uniqueKeys:true,prettyErrors:false});
   const issue=doc.errors[0] || doc.warnings[0];
@@ -20,7 +22,8 @@ export async function parseFile(file) {
     } else if (isSeq(node) && node.items.length) {
       node.items.forEach((value,i)=>collect(value,[...path,i]));
     } else {
-      output.add(path,node.range[0],node.range[1],isScalar(node) &&
+      const kind=isMap(node) ? "object" : isSeq(node) ? "array" : kindOf(node.value);
+      output.add(path,node.range[0],node.range[1],kind,isScalar(node) &&
         node.type!=="BLOCK_LITERAL" && node.type!=="BLOCK_FOLDED");
     }
   }

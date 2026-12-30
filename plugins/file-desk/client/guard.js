@@ -1,15 +1,33 @@
 import { action, el, zh } from "./tools.js";
 
 // Failure memory contains a validator, never the document or the parser's message.
-export function parseFile(source, file, signal, retry=false, draft=false) {
+// Scope this to a snapshot, not to every use of a parser. Drafts and a
+// user-selected local example cannot trip the fuse for the working file.
+export async function parseSnapshot(source,file,signal,{decode=parseFile,retry=false}={}) {
   const key="blocked:"+source.key;
   const tag=source.revision;
-  if (!draft && !retry && tag) {
+  if (!retry && tag) {
     try {
       if (sessionStorage.getItem(key)===tag)
         return Promise.reject(Error(zh("此版本上次解析失败，已暂停。","Parsing paused after a failure on this version.")));
     } catch {}
   }
+  signal.throwIfAborted();
+  let failed=true;
+  try {
+    const data=await decode(source,file,signal);
+    signal.throwIfAborted();
+    failed=false;
+    return data;
+  } finally {
+    if (tag && (!signal.aborted || signal.reason?.name!=="AbortError")) try {
+      if (failed) sessionStorage.setItem(key,tag);
+      else sessionStorage.removeItem(key);
+    } catch {}
+  }
+}
+
+export function parseFile(source,file,signal) {
   signal.throwIfAborted();
   return new Promise((resolve,reject)=>{
     const worker=new Worker("reader.worker.js");
@@ -19,10 +37,6 @@ export function parseFile(source, file, signal, retry=false, draft=false) {
       clearTimeout(timer);
       signal.removeEventListener("abort",abort);
       worker.terminate();
-      if (!draft && tag && (!signal.aborted || signal.reason.name!=="AbortError")) try {
-        if (error) sessionStorage.setItem(key,tag);
-        else sessionStorage.removeItem(key);
-      } catch {}
       if (error) reject(error); else resolve(result);
     }
     signal.addEventListener("abort",abort,{once:true});

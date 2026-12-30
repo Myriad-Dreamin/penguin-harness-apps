@@ -6,29 +6,33 @@ import { media, pictureTypes } from "./client/source.js";
 
 // Each row builds a different installable Workbench, never a switch inside a shared app.
 const desktop = {
-  csv: { title:"CSV / TSV table", titleZh:"CSV / TSV 表格", ext:["csv","tsv"], module:"csv", render:"viewCsv", worker:"sheet", editText:true, deps:["papaparse"] },
+  csv: { css:"analysis", title:"CSV / TSV table", titleZh:"CSV / TSV 表格", ext:["csv","tsv"], module:"csv", render:"viewCsv", worker:"sheet", editText:true, deps:["papaparse"] },
   pictures: { title:"Image comparison", titleZh:"截图对照", ext:[...pictureTypes], module:"pictures", render:"viewShots", worker:"image", deps:["idb-keyval","image-size"] },
-  workbook: { title:"Workbook", titleZh:"工作簿", ext:["xlsx","xls","xlsm","xlsb","ods"], module:"workbook", render:"viewSheets", worker:"sheets", deps:["@e965/xlsx","fflate","papaparse"] },
-  docx: { title:"Word document", titleZh:"文档", ext:["docx"], module:"documents", render:"viewWord", deps:["mammoth","dompurify","fflate"] },
-  pdf: { title:"PDF", ext:["pdf"], module:"documents", render:"viewPDF", deps:["pdfjs-dist"] },
-  pptx: { title:"Slides", titleZh:"幻灯片", ext:["pptx"], module:"documents", render:"viewSlides", deps:["@meshesha/pptxjs","fflate"] },
-  media: { title:"Media", titleZh:"音视频", ext:[...media], module:"media", render:"viewMedia", input:"stream", deps:[] }
+  workbook: { css:"analysis", title:"Workbook", titleZh:"工作簿", ext:["xlsx","xls","xlsm","xlsb","ods"], module:"workbook", render:"viewSheets", worker:"sheets", deps:["@e965/xlsx","fflate","papaparse"] },
+  docx: { css:"word", title:"Word document", titleZh:"文档", ext:["docx"], module:"documents", render:"viewWord", worker:"word-reader", deps:["mammoth","dompurify","fflate","diff"] },
+  pdf: { css:"pdf", title:"PDF", ext:["pdf"], module:"documents", render:"viewPDF", deps:["pdfjs-dist"] },
+  pptx: { css:"slides", title:"Slides", titleZh:"幻灯片", ext:["pptx"], module:"slides", render:"viewSlides", worker:"deck", deps:["@meshesha/pptxjs","fflate"] },
+  media: { css:"video", title:"Media", titleZh:"音视频", ext:[...media], module:"media", render:"viewMedia", input:"stream", deps:["media-captions"] }
 };
 const readers = {
   ...desktop,
+  svg: { css:"svg", title:"SVG artwork", titleZh:"矢量设计", ext:["svg"], module:"svg", render:"viewSVG", input:"blob", editText:true, deps:[] },
+  html: { css:"html", title:"Web page", titleZh:"网页审阅", ext:["html","htm"], module:"html", render:"viewHTML", input:"blob", deps:["dompurify"] },
+  maps: { css:"maps", title:"Offline map", titleZh:"离线地图", ext:["geojson","gpx","kml"], module:"maps", render:"viewMaps", worker:"geography", editText:true, deps:["@tmcw/togeojson","d3-geo","@xmldom/xmldom","@placemarkio/check-geojson","jsonc-parser"] },
+  model: { css:"model", title:"Model inspection", titleZh:"模型检查", ext:["glb","stl"], module:"model", render:"viewModel", worker:"mesh", deps:["three"] },
   diff: { title:"Patch review", titleZh:"补丁审阅", ext:["diff","patch"], module:"diff", render:"viewDiff", deps:["diff"] },
-  zip: { title:"ZIP contents", titleZh:"压缩包目录", ext:["zip","jar","war","ear","aar","apk","aab","ipa","vsix","xpi","whl","nupkg","kmz"], module:"zip", render:"viewZip", deps:["fflate"] },
+  zip: { css:"delivery", title:"ZIP contents", titleZh:"压缩包目录", ext:["zip","jar","war","ear","aar","apk","aab","ipa","vsix","xpi","whl","nupkg","kmz"], module:"zip", render:"viewZip", worker:"zip", deps:["@zip.js/zip.js"] },
   tar: { title:"TAR contents / gzip text", titleZh:"TAR 目录 / Gzip 文本", ext:["tar","tgz","gz"], module:"tar", render:"viewTar", deps:["modern-tar"] },
-  xml: { title:"XML elements", titleZh:"XML 元素", ext:["xml","rss","atom","xsd","xsl","xslt","gpx","kml"], module:"xml", render:"viewXML", deps:[] },
+  xml: { title:"XML elements", titleZh:"XML 元素", ext:["xml","rss","atom","xsd","xsl","xslt"], module:"entries", render:"viewXML", worker:"xml", deps:["saxes","xmlchars"] },
   font: { title:"Font specimen", titleZh:"字体试排", ext:["ttf","otf","woff","woff2"], module:"font", render:"viewFont", deps:[] },
   subtitles: { title:"Subtitles", titleZh:"字幕", ext:["srt","vtt"], module:"entries", render:"viewEntries", worker:"subtitles", editText:true, deps:["media-captions"] },
   notebook: { title:"Jupyter notebook", titleZh:"Jupyter 笔记本", ext:["ipynb"], module:"notebook", render:"viewNotebook", deps:[] },
   email: { title:"Email", titleZh:"邮件", ext:["eml"], module:"email", render:"viewEmail", deps:["postal-mime"] },
   calendar: { title:"Calendar", titleZh:"日程", ext:["ics"], module:"calendar", render:"viewCalendar", deps:["ical.js"] },
   contacts: { title:"Contacts", titleZh:"联系人", ext:["vcf","vcard"], module:"calendar", render:"viewContacts", deps:["ical.js"] },
-  json: { title:"JSON values", titleZh:"JSON 数据", ext:["json","geojson","har","jsonl","ndjson"], module:"entries", render:"viewEntries", worker:"json", editText:true, deps:["jsonc-parser"] },
-  yaml: { title:"YAML values", titleZh:"YAML 数据", ext:["yaml","yml"], module:"entries", render:"viewEntries", worker:"yaml", editText:true, deps:["yaml"] },
-  toml: { title:"TOML values", titleZh:"TOML 数据", ext:["toml"], module:"entries", render:"viewEntries", worker:"toml", editText:true, deps:["toml-eslint-parser","eslint-visitor-keys"] },
+  json: { title:"JSON values", titleZh:"JSON 数据", ext:["json","har","jsonl","ndjson"], module:"config", render:"viewConfig", worker:"json", editText:true, deps:["jsonc-parser"] },
+  yaml: { title:"YAML values", titleZh:"YAML 数据", ext:["yaml","yml"], module:"config", render:"viewConfig", worker:"yaml", editText:true, deps:["yaml","jsonc-parser"] },
+  toml: { title:"TOML values", titleZh:"TOML 数据", ext:["toml"], module:"config", render:"viewConfig", worker:"toml", editText:true, deps:["toml-eslint-parser","eslint-visitor-keys","jsonc-parser"] },
   parquet: { title:"Parquet", ext:["parquet"], module:"parquet", render:"viewParquet", deps:["hyparquet","papaparse"] },
   sqlite: { title:"SQLite", ext:["sqlite","sqlite3","db","db3"], module:"sqlite", render:"viewSQLite", deps:["sql.js","papaparse"] }
 };
@@ -51,7 +55,7 @@ async function pack(target, reader, publish = false) {
   const assets = {};
 
   if (reader) {
-    const { title, titleZh, module, render, ext, worker, input = worker && 'blob' } = reader;
+    const { title, titleZh, module, render, ext, worker, css, input = worker && 'blob' } = reader;
     const name = manifest.name = target+"-preview";
     delete manifest.penguin.appCenter;
     manifest.penguin.modules[0].contributes["WebModule.sessionTabs"] = [{
@@ -62,9 +66,11 @@ async function pack(target, reader, publish = false) {
     const page = await readFile("preview/index.html","utf8");
     assets["ui/index.html"] = Buffer.from(target === "sqlite"
       ? page.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'") : page);
+    const styles=["workbenches/file-desk/ui/style","preview/preview"];
+    if (!Object.hasOwn(desktop,target)) styles.push("preview/records");
+    if (css) styles.push("client/"+css);
     assets["ui/style.css"] = await bundle({
-      stdin:{contents:'@import "./workbenches/file-desk/ui/style.css"; @import "./preview/preview.css";'+
-        (Object.hasOwn(desktop,target) ? "" : '@import "./preview/records.css";'),loader:"css",resolveDir:process.cwd()}
+      stdin:{contents:styles.map(path=>'@import "./'+path+'.css";').join("\n"),loader:"css",resolveDir:process.cwd()}
     });
     if (worker) assets["ui/reader.worker.js"] = await bundle({
       // media-captions' DOM-free export provides cues without window.VTTCue.
@@ -92,7 +98,7 @@ async function pack(target, reader, publish = false) {
     ["sql.js","dist/sql-wasm-inline.js","sqlite"]
   ]) if (deps.has(id) && !(reader?.worker && name==="xlsx")) assets["ui/vendor/"+name+".js"] = await readFile("node_modules/"+id+"/"+file);
 
-  if (deps.has("@meshesha/pptxjs")) assets["ui/vendor/pptx.js"] = await bundle({
+  if (deps.has("@meshesha/pptxjs") && !reader?.worker) assets["ui/vendor/pptx.js"] = await bundle({
     stdin:{contents:'export {BASE_CSS,renderToHtml} from "@meshesha/pptxjs";',resolveDir:process.cwd()}, globalName:"PPTX"
   });
   if (deps.has("pdfjs-dist")) for (const [file,variable] of [["pdf","pdfjsLib"],["pdf.worker","pdfjsWorker"]]) {

@@ -1,7 +1,9 @@
 import { parseTOML, traverseNodes } from "toml-eslint-parser";
-import { fields, readText, checkPath } from "./values.js";
+import { fields, readText, kindOf, checkPath } from "./values.js";
+import { parseFile as json } from "./json.js";
 
-export async function parseFile(file) {
+export async function parseFile(file,ext) {
+  if (ext==="json") return json(file,ext);
   const source=await readText(file), output=fields(source);
   const paths=new WeakMap();
   traverseNodes(parseTOML(source.raw),{
@@ -14,8 +16,10 @@ export async function parseFile(file) {
       checkPath(path);
       paths.set(node,path);
       if (node.type==="TOMLValue" || (node.type==="TOMLArray" && !node.elements.length) ||
-          (node.type==="TOMLInlineTable" && !node.body.length))
-        output.add(path,...node.range,node.type==="TOMLValue");
+          (node.type==="TOMLInlineTable" && !node.body.length)) {
+        const kind=node.type==="TOMLValue" ? kindOf(node.value) : node.type==="TOMLArray" ? "array" : "object";
+        output.add(path,...node.range,kind,node.type==="TOMLValue");
+      }
     },
     leaveNode(){}
   });

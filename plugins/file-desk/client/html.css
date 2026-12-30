@@ -1,0 +1,5 @@
+.web-panel { position:relative;height:100%;overflow:clip;background:var(--paper) }
+.web-panel iframe {
+  position:absolute;top:0;display:block;border:0;transform-origin:left top;
+  color-scheme:light;background:white;
+}

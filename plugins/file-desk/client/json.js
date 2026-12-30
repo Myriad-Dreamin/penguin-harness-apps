@@ -1,5 +1,5 @@
 import { visit, printParseErrorCode } from "jsonc-parser";
-import { checkPath, fields, readText } from "./values.js";
+import { checkPath, fields, readText, kindOf } from "./values.js";
 import { zh } from "./tools.js";
 
 export async function parseFile(file, ext) {
@@ -7,26 +7,26 @@ export async function parseFile(file, ext) {
   function collect(text,base,line) {
     const containers=[];
     const pathOf=path=>line===undefined?path:[line,...path];
-    const open=(offset,_length,_line,_col,getPath)=>{
+    const open=kind=>(offset,_length,_line,_col,getPath)=>{
       const path=pathOf(getPath());
       checkPath(path);
-      containers.push({path,offset,names:new Set(),empty:true});
+      containers.push({kind,path,offset,names:new Set(),empty:true});
       if (containers.length>1) containers.at(-2).empty=false;
     };
     const close=(offset,length)=>{
-      const {path,offset:start,empty}=containers.pop();
-      if (empty) output.add(path,base+start,base+offset+length,false);
+      const {kind,path,offset:start,empty}=containers.pop();
+      if (empty) output.add(path,base+start,base+offset+length,kind,false);
     };
     visit(text,{
-      onArrayBegin:open, onArrayEnd:close, onObjectBegin:open, onObjectEnd:close,
+      onArrayBegin:open("array"), onArrayEnd:close, onObjectBegin:open("object"), onObjectEnd:close,
       onObjectProperty(key){
         const names=containers.at(-1).names;
         if (names.has(key)) throw Error(zh("JSON 键名重复。","Duplicate JSON key."));
         names.add(key);
       },
-      onLiteralValue(_value,start,length,_line,_col,getPath) {
+      onLiteralValue(value,start,length,_line,_col,getPath) {
         if (containers.length) containers.at(-1).empty=false;
-        output.add(pathOf(getPath()),base+start,base+start+length);
+        output.add(pathOf(getPath()),base+start,base+start+length,kindOf(value));
       },
       onError(code,_offset,_length,row,col){
         const where=(line ?? row)+1;

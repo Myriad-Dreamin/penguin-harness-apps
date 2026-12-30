@@ -5,12 +5,13 @@ import { action, byId, el, zh } from "./tools.js";
 // A file selection is the lifetime of this document. Files owns the path, switching
 // files, source editing and downloads of the original. Nothing opens on its own.
 export function preview(read, input = "bytes") {
-  const controller = new AbortController();
-  const { signal } = controller;
+  let controller = new AbortController();
   window.addEventListener("pagehide", () => controller.abort(), { once: true });
   const stage = byId("stage"), tools = byId("tools");
   const quote = byId("quote"), output = byId("download"), fallback = byId("citation");
   const cite = el("button",zh("加入对话","Add to chat"),{id:"cite",hidden:true});
+  const refresh = el("button","",{id:"refresh",hidden:true});
+  quote.before(refresh);
   quote.after(cite);
   let resetLabel;
   const status = text => { byId("state").textContent = text; };
@@ -20,10 +21,11 @@ export function preview(read, input = "bytes") {
     if (recover) problem.append(action(zh("下载草稿","Download draft"),recover));
   };
 
-  onFileContext(async context => {
+  onFileContext(context => open(selection(context)));
+  async function open(source, snapshot) {
+    const { signal } = controller;
     try {
       const copyLabel = zh("复制引用","Copy reference");
-      const source = selection(context);
       const key = "place:" + source.key;
       let spot = {};
       try { spot = JSON.parse(sessionStorage.getItem(key)) || {}; } catch {}
@@ -77,14 +79,51 @@ export function preview(read, input = "bytes") {
           event.preventDefault();
           view.saveButton.click();
         }
-      });
+      },{signal});
       status(zh("正在读取…","Loading…"));
-      const blob = await source.read(signal);
+      const blob = snapshot ?? await source.read(signal);
       if (blob.size > maxSize) throw tooLarge();
-      if (input === "stream") { source.file=blob; signal.throwIfAborted(); return read(view); }
+      if (input === "stream") source.file=blob;
       const data = input !== "bytes" ? blob : new Uint8Array(await blob.arrayBuffer());
       signal.throwIfAborted();
       await read(view, data);
+      // Readers with a comparison own the old and new versions. A plain reader
+      // keeps its current place until the user explicitly loads a new snapshot.
+      if (view.trackVersion || signal.aborted) return;
+      refresh.hidden=false;
+      const changed=()=>{
+        const stale=source.latest()!==source.revision;
+        refresh.textContent=stale ? zh("有更新 · 载入","Changed · Reload") : zh("检查更新","Check for changes");
+        refresh.classList.toggle("action",stale);
+        quote.disabled=cite.disabled=stale;
+      };
+      refresh.textContent=zh("检查更新","Check for changes");
+      source.changes?.addEventListener("change",changed,{signal});
+      refresh.onclick=async()=>{
+        refresh.disabled=true;
+        try {
+          const next=source.next(), file=await next.read(signal);
+          if (next.revision===source.revision) {
+            quote.disabled=cite.disabled=false;
+            refresh.textContent=zh("检查更新","Check for changes");
+            refresh.classList.remove("action");
+            status(zh("已是最新版本","Up to date"));
+            return;
+          }
+          controller.abort();
+          controller=new AbortController();
+          refresh.hidden=true;
+          refresh.onclick=null;
+          tools.hidden=quote.disabled=cite.disabled=false;
+          tools.replaceChildren();
+          view.show();
+          view.publish(null);
+          view.detail("");
+          await open(next,file);
+        } catch {
+          if (!signal.aborted) warn(zh("读取失败，仍显示上一版。","Read failed. Showing the previous version."));
+        } finally { refresh.disabled=false; }
+      };
     } catch (error) {
       if (signal.aborted) return;
       status("");
@@ -95,5 +134,5 @@ export function preview(read, input = "bytes") {
         el("p",String(error?.message || error).slice(0,500)));
       byId("problem").append(info);
     }
-  });
+  }
 }

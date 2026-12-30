@@ -63,7 +63,7 @@ export function records(view, entries, note = "", renderBody) {
   if (Number.isInteger(spot.entry)) {
     if (view.source.revision && spot.revision===view.source.revision && entries[spot.entry])
       index=spot.entry;
-    else if (view.trackVersion) {
+    else if (view.source.revision || spot.revision) {
       index=spot.key ? entries.findIndex(e=>e.stable && e.key===spot.key) : -1;
       if (index<0) view.status(zh("文件已变，无法确认原选项，请重新选择","File changed. Select the item again."));
     }

@@ -16,8 +16,8 @@ import { calendarEntries } from "../client/calendar.js";
 globalThis.document = {documentElement:{lang:"en"}};
 const bytes = text => new TextEncoder().encode(text);
 
-test("ZIP citations identify the correct folder, even for an empty member",()=>{
-  const items = contents(zipSync({"a/log.txt":bytes("one"),"b/log.txt":bytes("")}));
+test("ZIP citations identify the correct folder, even for an empty member",async()=>{
+  const items = await contents(zipSync({"a/log.txt":bytes("one"),"b/log.txt":bytes("")}));
   assert.deepEqual(items.map(e=>e.title),["a/log.txt","b/log.txt"]);
   assert.notEqual(items[0].anchor,items[1].anchor);
   assert.match(items[1].body,/^0 B/);

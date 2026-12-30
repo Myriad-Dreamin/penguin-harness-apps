@@ -12,12 +12,23 @@ export function checkPath(path) {
   if (path.length>80) throw Error(zh("字段层数超过 80。","More than 80 levels."));
 }
 
+// Types come from each reader, never from how a literal looks in the file.
+export function kindOf(value) {
+  if (value===null) return "null";
+  if (value instanceof Date) return "date";
+  return typeof value==="bigint" ? "number" : typeof value;
+}
+
+export function typeName(kind) {
+  return zh({boolean:"布尔值",number:"数字",string:"字符串",object:"对象",array:"数组",date:"日期时间"}[kind] ?? kind,kind);
+}
+
 // Retain source spans, not a re-serialized object. In particular, numbers never
 // round-trip through a JS Number, and dotted names are single path segments.
 export function fields(source) {
   const entries=[], names=new Set();
   let total=0;
-  function add(path,start,end,scalar=true) {
+  function add(path,start,end,kind,scalar=true) {
     checkPath(path);
     const title="$"+path.map(k=>"["+JSON.stringify(k)+"]").join("");
     total+=title.length;
@@ -28,7 +39,7 @@ export function fields(source) {
     const body=source.raw.slice(start,end);
     // The anchor is text in the composer, not a URL. Keep ordinary key paths legible.
     const pathAnchor="#path="+(["#","%","&"].some(c=>title.includes(c))?encodeURIComponent(title):title);
-    entries.push({title,body,start,end,editable:scalar && end>start && end-start<=65536,
+    entries.push({title,body,start,end,kind,editable:scalar && end>start && end-start<=65536,
       key:title,stable:!path.some(Number.isInteger),
       anchor:pathAnchor.length<=256?pathAnchor:"#entry="+(entries.length+1)});
   }

@@ -1,0 +1,26 @@
+#analysis { color:var(--teal);font-weight:600 }
+.analysis { font-size:.875rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere }
+.analysis .fields,.analysis .totals {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.5rem;
+  color:var(--muted);padding:.5rem 0
+}
+.analysis .fields label,.analysis .totals div { min-width:0;font-size:max(12px,.8125rem) }
+.analysis .fields select { display:block;width:100%;margin-top:.25rem;color:var(--fg);text-overflow:ellipsis }
+.analysis .totals { border-bottom:1px solid var(--line);padding-bottom:.875rem }
+.analysis .totals b { display:block;color:var(--fg);font-size:1.25rem;font-weight:600;line-height:1.35 }
+.analysis .reports { display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.75rem 0 }
+.analysis .reports select { max-width:100%;margin-inline-end:auto }
+.analysis table { border-collapse:collapse;width:100%;font-size:max(12px,.8125rem) }
+.analysis td,.analysis th {
+  padding:.375rem .5rem;text-align:end;max-width:12rem;position:relative;white-space:pre-wrap
+}
+.analysis th { color:var(--muted);font-weight:500;background:var(--paper);position:sticky;top:0;z-index:1 }
+.analysis td:first-child,.analysis th:first-child { text-align:start }
+.analysis td button {
+  background:none;border:0;padding:0;color:var(--teal);font-weight:550;
+  text-align:start;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere
+}
+.analysis td button:hover { text-decoration:underline }
+.analysis tbody tr:hover { background:var(--pick) }
+.analysis td.magnitude { width:30%;padding-bottom:.75rem }
+.analysis td i { position:absolute;bottom:.375rem;height:.375rem;background:var(--teal) }

@@ -1,0 +1,11 @@
+.preview .word { padding:clamp(.875rem,4vw,2.25rem) }
+.preview .word [data-p] { scroll-margin-block:.5rem }
+.preview .word [data-p]:hover { background:color-mix(in srgb,var(--teal) 7%,white) }
+.preview .word [aria-current=true] {
+  background:color-mix(in srgb,var(--teal) 17%,white);
+  outline:2px solid color-mix(in srgb,var(--teal) 55%,transparent);outline-offset:2px
+}
+.preview .word table { min-width:60% }
+.preview .word td p,.preview .word th p { margin:0 }
+.preview .word-note textarea { resize:vertical }
+.preview .word-note b { white-space:nowrap }

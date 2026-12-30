@@ -4,6 +4,7 @@ import { parseFile } from "./guard.js";
 import { tableModel } from "./sheet.js";
 import { compareTables } from "./table-keys.js";
 import { viewTable } from "./tables.js";
+import { analysis } from "./analysis.js";
 
 function comparison(delta) {
   const {changed,moved,added,removed,keyed,examples}=delta;
@@ -24,7 +25,7 @@ function comparison(delta) {
 export function viewCsv(view,file) {
   return review(view,file,{
     decode:async(...args)=>tableModel(await parseFile(...args)),
-    render:(view,model)=>viewTable(view,null,null,model),
+    render:(view,model)=>viewTable(view,null,null,model,analysis),
     compare:(a,b)=>comparison(compareTables(a,b))
   });
 }

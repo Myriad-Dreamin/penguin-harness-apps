@@ -3,7 +3,7 @@ import { column, delimited } from "./sheet.js";
 import { localEdits } from "./review.js";
 import { tableKeys } from "./table-keys.js";
 
-export function viewTable(view, bytes, book, parsed) {
+export function viewTable(view, bytes, book, parsed, analyze) {
   const { source, signal, tools, stage } = view;
   signal.throwIfAborted();
   const editable = !book && (!source.key || source.save);
@@ -128,6 +128,7 @@ export function viewTable(view, bytes, book, parsed) {
     r=Math.min(model.height-1,Math.max(y,0));
     c=Math.min(model.width-1,Math.max(x,0));
     view.remember({tab:sheet.selectedIndex,sheet:book?sheet.value:undefined,r,c,anchor,revision:source.revision,
+      analysis:view.spot.sheet===(book?sheet.value:undefined)?view.spot.analysis:undefined,
       id:anchor ? undefined:keys?.at(r,c)});
     render();
     if (focus) focusCell.focus({preventScroll:true});
@@ -171,10 +172,39 @@ export function viewTable(view, bytes, book, parsed) {
   };
   bar.append(ref,field);
   if (book && (model.info || model.export || book.names.length > 1)) tools.append(sheet);
-  tools.append(search,arrow,prev,tail,next,leftCols,rightCols,bar);
+  const gridTools=[search,arrow,prev,tail,next,leftCols,rightCols,bar];
+  const toggle=action(zh("分析","Analyze"),()=>{
+    if (grid.hidden) return returnToGrid();
+    for (const item of gridTools) item.hidden=true;
+    sheet.disabled=true;
+    grid.hidden=true;
+    toggle.textContent=zh("返回表格","Back to sheet");
+    const panel=analyze(view,model,returnToGrid);
+    stage.append(panel);
+    stage.scrollTo(0,0);
+  });
+  function returnToGrid(y,x) {
+    stage.replaceChildren(grid);
+    grid.hidden=sheet.disabled=false;
+    toggle.textContent=zh("分析","Analyze");
+    for (const item of gridTools) item.hidden=false;
+    if (detached) view.publish(null);
+    else publish();
+    if (y!==undefined) select(y,x);
+    else {
+      render();
+      focusCell?.scrollIntoView({block:"nearest",inline:"nearest"});
+    }
+  }
+  if (analyze) {
+    toggle.id="analysis";
+    tools.append(toggle);
+  }
+  tools.append(...gridTools);
   view.show(grid);
   view.status("");
   function publish() {
+    toggle.hidden=!!model.partial || model.height<2;
     if (model.partial) return view.publish(null);
     if (book && model.export) {
       view.publish(excerpt,zh("导出此表","Export sheet"),()=>{

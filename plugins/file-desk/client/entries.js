@@ -1,9 +1,14 @@
 import { action, download, el, stem, zh } from "./tools.js";
 import { records } from "./records.js";
 import { localEdits, review } from "./review.js";
+import { typeName } from "./values.js";
 
-export function viewEntries(view,file) {
-  return review(view,file,{render,compare});
+export function viewEntries(view,file,inspect) {
+  return review(view,file,{render:(view,doc)=>render(view,doc,inspect),compare});
+}
+
+export function viewXML(view,file) {
+  return review(view,file,{render:(view,doc)=>records(view,doc.entries),compare});
 }
 
 // Patches refer to ranges from the parser, not matches for a value in a file.
@@ -33,17 +38,17 @@ export function differences(a,b) {
   let changed=0, added=0;
   const examples=[];
   const clip=s=>s.slice(0,100)+(s.length>100?"…":"");
-  function show(...parts) { if (examples.length<6) examples.push(parts.map(clip).join(" ")); }
   for (const entry of b.entries) {
     const before=old.get(entry.key);
     old.delete(entry.key);
-    if (!before) { added++;show("+",entry.title,entry.body); }
+    if (!before) { added++;examples.push("+ "+entry.title+" "+clip(entry.body)); }
     else if (before.body!==entry.body) {
       changed++;
-      show(entry.title,before.body,"→",entry.body);
+      const label=before.kind!==entry.kind ? " ("+typeName(before.kind)+" → "+typeName(entry.kind)+")" : "";
+      examples.push(entry.title+" "+clip(before.body)+" → "+clip(entry.body)+label);
     }
   }
-  for (const item of old.values()) show("−",item.title,item.body);
+  for (const item of old.values()) examples.push("− "+item.title+" "+clip(item.body));
   return {changed,added,removed:old.size,examples};
 }
 
@@ -53,11 +58,11 @@ function compare(a,b) {
   box.append(el("b",changed || added || removed?
     [changed && changed+zh(" 项修改"," changed"),added && "+"+added,removed && "−"+removed].filter(Boolean).join(" · "):
     zh("值相同，请核对原文格式或顺序","Same values. Check formatting and order.")));
-  for (const sample of examples) box.append(el("div",sample));
+  if (examples.length) box.append(el("div",examples.join("\n")));
   return box;
 }
 
-function render(view,doc) {
+function render(view,doc,inspect) {
   const {source,tools}=view;
   const {entries,newline}=doc;
   const changes=new Map();
@@ -81,6 +86,7 @@ function render(view,doc) {
     row.classList.toggle("edited",changes.has(index));
     row.querySelector("span").textContent=value.slice(0,4096);
     draft.changed(changes);
+    inspectDraft?.(changes.size);
   };
   let first=-1;
   view.onRecord=(item,button,i,extend)=>{
@@ -131,5 +137,7 @@ function render(view,doc) {
     return el("span",text.length>4096 ? text.slice(0,4096)+"…" : text);
   });
   tools.append(bar);
+  const inspectDraft=inspect?.(doc,bar);
+  inspectDraft?.(changes.size);
   draft.ready(changes.size);
 }

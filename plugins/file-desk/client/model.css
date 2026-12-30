@@ -1,0 +1,15 @@
+#stage:has(> .model) { display:flex; flex-direction:column }
+#model-size {
+  display:block; padding:.55rem 0; text-align:center;
+  font-variant-numeric:tabular-nums; white-space:pre-wrap;
+}
+.model {
+  position:relative; flex:1; min-height:7rem;
+  color:color-mix(in srgb,var(--muted) 55%,var(--bg));
+}
+.model canvas {
+  position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab;
+  color:color-mix(in srgb,var(--teal) 88%,var(--bg));
+}
+.model canvas:active { cursor:grabbing }
+.model span { position:absolute; inset:45% 0 auto; text-align:center; color:var(--fg); pointer-events:none }

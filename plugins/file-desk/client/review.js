@@ -1,6 +1,6 @@
 import { action, byId, download, el, stem, zh } from "./tools.js";
 import { maxSize, tooLarge } from "./source.js";
-import { parseFile, plain, stopControl } from "./guard.js";
+import { parseFile, parseSnapshot, plain, stopControl } from "./guard.js";
 
 // Only unsaved edits belong in session storage. The original always comes from Files.
 export function localEdits(view,copy) {
@@ -60,7 +60,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
   const keep=action(zh("保留新版","Keep new"),()=>run(async()=>{
     previous=null;
     panel.replaceChildren();
-    if (binary) await show(current);
+    await show(current);
     view.status(zh("已保留新版","Kept new version"));
   }));
   const restore=action("",()=>run(undo));
@@ -86,7 +86,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
     const controller=new AbortController();
     const done=stopControl(tools,controller);
     try {
-      const data=await decode(source,file,AbortSignal.any([signal,controller.signal]),retry);
+      const data=await parseSnapshot(source,file,AbortSignal.any([signal,controller.signal]),{decode,retry});
       return {source,file,data};
     } catch(error) {
       signal.throwIfAborted();
@@ -125,7 +125,7 @@ export async function review(view, initial, {render, compare, binary=false, deco
     const text=editor.serialize();
     const file=new Blob([text]);
     if (file.size>maxSize) throw tooLarge();
-    const data=await decode(view.source,file,signal,true,true);
+    const data=await decode(view.source,file,signal);
     editor.validate?.(data);
     signal.throwIfAborted();
     if (stale) return;

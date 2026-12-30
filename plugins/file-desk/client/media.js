@@ -1,4 +1,6 @@
+import { viewAudio } from "./audio.js";
 import { el, action, download, stem, zh } from "./tools.js";
+import { viewVideo } from "./video.js";
 
 const format = seconds => {
   const mins = Math.floor(seconds/60);
@@ -13,6 +15,8 @@ export function png(canvas,name) {
 export function viewMedia(view) {
   const { source, signal, tools } = view;
   const audio = ["mp3","ogg","wav","m4a","flac","oga","opus"].includes(source.ext);
+  if (audio && source.next && source.file) return viewAudio(view);
+  if (!audio && source.next && source.file) return viewVideo(view,png);
   const player = el(audio?"audio":"video","",{controls:true,preload:"metadata",playsInline:true});
   const box=el("div","",{className:"media"});
   const clock=el("time");

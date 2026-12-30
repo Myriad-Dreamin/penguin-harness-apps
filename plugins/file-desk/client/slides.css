@@ -1,0 +1,28 @@
+.slide-pair { display:flex; align-items:flex-start; gap:.625rem; padding:.625rem 0 }
+.slide-version { flex:1; min-width:0; text-align:center }
+.slide-version small { display:block; color:var(--muted); margin-bottom:.25rem }
+.slide-version .deck { max-width:100%; margin:0 auto; position:relative }
+.slide-version .slide { position:absolute; inset:0 auto auto 0 }
+.slide-pair.original-size { flex-direction:column; width:max-content }
+.slide-pair.original-size .deck { max-width:none }
+.slide-version .deck [data-shape] {
+  position:absolute; min-height:0; padding:0; border:0; border-radius:0; background:transparent;
+}
+.slide-version .deck button[data-shape]:hover,
+.slide-version .deck button[data-shape]:focus-visible,
+.slide-version .deck [data-shape][aria-pressed=true] {
+  background:transparent;
+  outline:2px solid var(--teal); outline-offset:-2px;
+  box-shadow:inset 0 0 0 3px white;
+}
+.slide-version .deck button[data-shape]:hover { outline-style:dashed }
+.slide-picks { display:flex; align-items:center; gap:.375rem; flex-wrap:wrap }
+.slide-picks select { flex:1; min-width:min(100%,9rem) }
+.slide-picks button[aria-pressed=true] { color:var(--teal); border-color:currentColor }
+.slide-delta div { display:flex; gap:.5rem; align-items:baseline; margin-block-start:.25rem }
+.slide-delta button { flex:none; color:var(--teal) }
+@media(max-width:420px) {
+  .slide-pair { display:block }
+  .slide-version+.slide-version { margin-top:.5rem }
+}
+.slide-picks+.transcript button { margin:0 1rem .625rem }

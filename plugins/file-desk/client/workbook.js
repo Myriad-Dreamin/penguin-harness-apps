@@ -2,6 +2,7 @@ import { library, el, zh } from "./tools.js";
 import { exportSheet } from "./sheet.js";
 import { at, describe, readBook, compareBooks } from "./book.js";
 import { viewTable } from "./tables.js";
+import { analysis } from "./analysis.js";
 import { review } from "./review.js";
 
 export async function viewWorkbook(view, bytes) {
@@ -13,20 +14,27 @@ export function viewSheets(view,file) {
   return review(view,file,{render,compare,binary:true});
 }
 
+export function workbookTable(sheet) {
+  const {width,height,partial}=sheet;
+  const get=(r,c)=>at(sheet,r,c)?.value ?? "";
+  const info=(r,c)=>describe(at(sheet,r,c));
+  const stored=(r,c)=>{
+    const cell=at(sheet,r,c);
+    // Error cells may store numeric error codes, never amounts.
+    return ["n","s","str"].includes(cell?.type)?cell.raw ?? "":"";
+  };
+  return {width,height,get,info,partial,stored,
+    formula:(r,c)=>at(sheet,r,c)?.formula,
+    note:partial ? zh("只读样本 · 仅左上 ","Sample only · top left ")+height+" × "+width : "",
+    export:partial?null:()=>exportSheet(Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>get(y,x))))};
+}
+
 function render(view,sheets) {
   const book={
     names:sheets.map(s=>s.name),
-    read(name) {
-      const sheet=sheets.find(s=>s.name===name);
-      const {width,height,partial}=sheet;
-      const get=(r,c)=>at(sheet,r,c)?.value ?? "";
-      const info=(r,c)=>describe(at(sheet,r,c));
-      return {width,height,get,info,partial,formula:(r,c)=>at(sheet,r,c)?.formula,
-        note:partial ? zh("只读样本 · 仅左上 ","Sample only · top left ")+height+" × "+width : "",
-        export:partial?null:()=>exportSheet(Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>get(y,x))))};
-    }
+    read:name=>workbookTable(sheets.find(s=>s.name===name))
   };
-  viewTable(view,null,book);
+  viewTable(view,null,book,null,view.trackVersion && analysis);
 }
 
 function compare(a,b) {

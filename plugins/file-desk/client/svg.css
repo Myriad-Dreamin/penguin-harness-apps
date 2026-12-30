@@ -1,0 +1,13 @@
+.svg-boards { display:flex; gap:.5rem; height:100%; min-height:12rem }
+.svg-card { flex:1; min-width:0; display:flex; flex-direction:column }
+.svg-card > b { text-align:center; font-size:.875rem; color:var(--muted); font-weight:500 }
+.svg-card:only-child > b { display:none }
+.svg-viewport { flex:1; container-type:size; display:grid; place-items:center; margin:.5rem }
+.svg-paper { width:min(100cqw,calc(100cqh * var(--ratio))); aspect-ratio:var(--ratio);
+  background:repeating-conic-gradient(var(--bg) 0 25%,var(--line) 0 50%) 0 0 / 1rem 1rem;
+  box-shadow:0 0 0 1px var(--line) }
+.svg-card:last-child .svg-paper { cursor:pointer }
+#tools #layer { flex:1 1 8rem; max-width:none }
+#tools #png-size { max-width:11rem }
+#tools .svg-edit input[type=color] { flex:none; width:2.75rem; padding:.125rem; cursor:pointer }
+.svg-edit output { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:9rem }

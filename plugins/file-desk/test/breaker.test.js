@@ -6,7 +6,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseFile } from "../client/guard.js";
+import { parseFile, parseSnapshot } from "../client/guard.js";
 
 globalThis.document={documentElement:{lang:"en"}};
 const memory=new Map();
@@ -25,34 +25,48 @@ const signal=new AbortController().signal;
 
 test("a 4-second stall trips just the current version and a manual retry can reset it",async t=>{
   t.mock.timers.enable({apis:["setTimeout"]});
-  const pending=assert.rejects(parseFile(source,file,signal),/4 seconds/);
+  const pending=assert.rejects(parseSnapshot(source,file,signal),/4 seconds/);
   const job=jobs.at(-1);
   t.mock.timers.tick(4000);
   await pending;
   assert.ok(job.stopped);
-  await assert.rejects(parseFile(source,file,signal),/paused/);
+  await assert.rejects(parseSnapshot(source,file,signal),/paused/);
   assert.equal(jobs.at(-1),job);
-  const retry=parseFile(source,file,signal,true);
+  const retry=parseSnapshot(source,file,signal,{retry:true});
   jobs.at(-1).reply({result:[1]});
   assert.deepEqual(await retry,[1]);
-  const again=parseFile(source,file,signal);
+  const again=parseSnapshot(source,file,signal);
   jobs.at(-1).reply({error:"invalid structure"});
   await assert.rejects(again,/invalid structure/);
-  const repaired=parseFile({...source,revision:"r2"},file,signal);
+  const repaired=parseSnapshot({...source,revision:"r2"},file,signal);
   jobs.at(-1).reply({result:[2]});
   assert.deepEqual(await repaired,[2]);
 });
 
 test("navigation and failed draft validation leave the original available",async()=>{
   const controller=new AbortController();
-  const reading=parseFile(source,file,controller.signal);
+  const reading=parseSnapshot(source,file,controller.signal);
   controller.abort();
   await assert.rejects(reading,{name:"AbortError"});
   assert.ok(jobs.at(-1).stopped);
-  const draft=parseFile(source,new Blob(["{"]),signal,true,true);
+  const draft=parseFile(source,new Blob(["{"]),signal);
   jobs.at(-1).reply({error:"incomplete"});
   await assert.rejects(draft,/incomplete/);
-  const original=parseFile(source,file,signal);
+  const original=parseSnapshot(source,file,signal);
   jobs.at(-1).reply({result:[1]});
   assert.deepEqual(await original,[1]);
+});
+
+test("a page decoder also pauses on error until the user retries or replaces the file",async()=>{
+  const source={key:"art.svg",revision:"rev-4"};
+  let attempts=0;
+  const decode=async()=>{attempts++;throw Error("no canvas");};
+  await assert.rejects(parseSnapshot(source,file,signal,{decode}),/no canvas/);
+  await assert.rejects(parseSnapshot(source,file,signal,{decode}),/paused/);
+  assert.equal(attempts,1);
+  await assert.rejects(parseSnapshot(source,file,signal,{decode,retry:true}),/no canvas/);
+  assert.equal(attempts,2);
+  const next={...source,revision:"rev-5"};
+  assert.equal(await parseSnapshot(next,file,signal,{decode:async()=>"ok"}),"ok");
+  assert.ok(!memory.has("blocked:art.svg"));
 });

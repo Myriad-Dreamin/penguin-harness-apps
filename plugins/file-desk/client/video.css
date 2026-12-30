@@ -1,0 +1,13 @@
+#tools .cut-time {width:5.75rem;font-variant-numeric:tabular-nums}
+.cut-room {display:flex;flex-direction:column;height:100%;min-height:14rem}
+.cut-screens {display:flex;flex:1;min-height:0}
+.cut-screens .media {flex:1;min-width:0;min-height:0;height:auto;gap:.375rem}
+.cut-screens .media+.media {border-inline-start:1px solid var(--line)}
+.cut-screens video {min-height:0}
+.cut-screens b {font-size:.8125rem;font-weight:500;color:white}
+.cut-cues {display:flex;gap:.375rem;padding:.375rem 0;overflow-x:auto;flex:none}
+.cut-cues button {flex:1 0 9.25rem;display:grid;text-align:start;gap:.125rem}
+.cut-cues button[aria-pressed=true] {background:var(--pick);border-color:var(--teal)}
+.cut-cues b {font-variant-numeric:tabular-nums;font-weight:550;color:var(--teal)}
+.cut-cues span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:420px) {.cut-screens {flex-direction:column}}
