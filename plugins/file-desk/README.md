@@ -4,28 +4,26 @@
 
 ## 只安装需要的预览
 
-**当前源码是 0.5.0-dev.1，不是下面的 RC.3。** 要试这一版，先按[源码构建](#从源码构建)选一个目标，导入对应的工作台即可。例如核账只需要 `csv`，剪访谈只需要 `media`，不需要安装 File Desk。以下功能表对应源码版本。
+这版有 26 个独立插件，支持 83 种扩展名。核账只装 CSV 预览，改海报只装 SVG 预览。两者都在文件树旁打开，不需要安装 File Desk。
 
-旧版 JSON 和 XML 分别接管了 GeoJSON 和 GPX / KML。要换成离线地图，先更新或停用旧的 JSON 和 XML 预览，再导入 `maps`。新版 JSON 和 XML 仍能独立使用。
+请先使用支持隔离预览的 [Harness 分支](https://github.com/Prism-Shadow/penguin-harness/tree/handoff/workbench-isolated-previews)。[0.5.0-rc.1 预发布版](https://github.com/Myriad-Dreamin/penguin-harness-apps/releases/tag/handlers-2026.12.30-rc.1) 的索引不在默认插件源里。
 
-### 已发布的 RC.3
+1. 管理员打开「设置 → 插件 → 插件源 → 插件索引」。首次使用时追加这一行，升级时用它**替换**以前的预发布地址。保留其他插件源，然后保存：
 
-预发布版和源码版都使用支持 Workbench 隔离页面的 [Harness 分支](https://github.com/Prism-Shadow/penguin-harness/tree/handoff/workbench-isolated-previews)。旧版安装包在 [Apps fork 的预发布](https://github.com/Myriad-Dreamin/penguin-harness-apps/releases/tag/handlers-2026.12.29-rc.3)，未加入默认索引。
-
-1. 管理员在「设置 → 插件 → 插件源 → 插件索引」中保留现有地址，**追加**这一行并保存：
-
-   `https://github.com/Myriad-Dreamin/penguin-harness-apps/releases/download/handlers-2026.12.29-rc.3/index.json`
+   `https://github.com/Myriad-Dreamin/penguin-harness-apps/releases/download/handlers-2026.12.30-rc.1/index.json`
 
 2. 在会话「文件浏览」里选文件。看到「安装 CSV 预览」和大小后再决定是否安装。选择文件只查插件目录，不下载预览包。初次下载需要服务器管理员权限；服务器已有该版本时，只给当前智能体启用这个预览。
 3. 安装完成后原地打开。下次选同类文件会直接复用已装的工作台。点「原件」切回内置预览或编辑器。多个工作台声明同一种格式时，不自动交给其中任何一个；装过旧版多格式工作台时请先停用冲突项。
 
 只想试用表格时，可以把上面的 `index.json` 换成 `csv-index.json`。之后换回完整索引即可发现更多预览，无需重启或重建。索引是服务器全局设置，请只添加可信来源。安装时服务器从 GitHub 获取对应包并校验摘要，不把工作区文件发给发布者。
 
-已经使用上一版？将旧的预发布索引地址**替换**为本版地址，保留其他插件源。同名插件以排在前面的来源为准。换索引不会强制更新已安装的工作台。先在插件库更新所需的插件包，再给目标智能体更新对应的工作台副本。此版的插件版本是 `0.4.0-rc.3`。请先处理未保存的修改。
+**从旧版升级**：同名插件以排在前面的来源为准。换索引不会替换已装的工作台。先处理未保存的修改，再到插件库更新需要的插件包，最后给目标智能体更新对应的工作台副本。
+
+旧版 JSON 预览会打开 GeoJSON，旧版 XML 预览会打开 GPX 和 KML。要用离线地图，请先更新或停用这些旧预览，再打开地图文件安装新预览。
 
 ## 预览在哪儿运行
 
-先使用上面的 Harness，再装本版预览。源码中的工作台版本是 `2026.12.30.1`，RC.3 是 `2026.12.29.4`。旧宿主不能提供这版的文件读取方式，新宿主也不会把旧预览放回已登录的页面。两边不匹配时，选「原件」仍能用内置查看器。
+插件版本是 `0.5.0-rc.1`，工作台版本是 `2026.12.30.2`。旧宿主不能提供这版的文件读取方式，新宿主也不会把旧预览放回已登录的页面。两边不匹配时，选「原件」仍能用内置查看器。
 
 - 本机：用 `localhost` 打开绑定在回环地址上的 Harness。浏览器要能打开同一端口的 `wb-….localhost`。请勿从局域网 IP 或另一个机器的代理地址推断隔离可用。
 - 远程部署：管理员需把 `PENGUIN_PREVIEW_ORIGIN` 设为与主界面**不同站点**的 HTTPS 来源。例如主站 `https://app.example.com`，预览站 `https://preview.example.org`。给 `*.preview.example.org` 配置通配 DNS 和证书；仅将其 `wb-` 子域的 `/workbench-frame/` 转到同一服务，保留原始 Host。不要在这些子域上转发应用、会话或工作区 API。普通 HTML 预览仍使用预览站本身。只改端口、只换同站点的子域都不够。
