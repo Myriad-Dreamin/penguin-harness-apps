@@ -58,10 +58,16 @@ async function pack(target, reader, publish = false) {
     const { title, titleZh, module, render, ext, worker, css, input = worker && 'blob' } = reader;
     const name = manifest.name = target+"-preview";
     delete manifest.penguin.appCenter;
-    manifest.penguin.modules[0].contributes["WebModule.sessionTabs"] = [{
-      id:name+".main", key:"main", title, titleZh, isolated:true, readExtensions:ext, editText:reader.editText,
+    const { contributes } = manifest.penguin.modules[0];
+    const tab = {
+      id:name+".main", key:"main", title, titleZh, isolated:true,
+      ...(reader.filePreview ? {} : {readExtensions:ext, editText:reader.editText}),
       renderer:{iframe:{src:"ui/index.html"}}
-    }];
+    };
+    contributes["WebModule.sessionTabs"] = [tab];
+    if (reader.filePreview) contributes["WebModule.filePreviews"] = [
+      {id:name+".files", tab:tab.key, extensions:ext}
+    ];
     assets["index.ts"] = await readFile(root+"/index.ts");
     const page = await readFile("preview/index.html","utf8");
     assets["ui/index.html"] = Buffer.from(target === "sqlite"
@@ -135,6 +141,10 @@ if (process.argv[2] === "--release") {
   const [, , , tag, ...selected] = process.argv;
   const targets = selected.length ? selected : Object.keys(readers);
   await release(tag, targets, target => pack(target,readerFor(target),true));
+} else if (process.argv[3] === "--file-preview") {
+  // npm run build -- csv --file-preview: a read-only page binding, not a release target.
+  if (process.argv[2] !== "csv") throw Error("Only csv supports --file-preview");
+  await pack("csv", {...readers.csv, ext:["csv"], filePreview:true});
 } else {
   const target = process.argv[2];
   await pack(target,target && target !== "--app-only" ? readerFor(target) : null);
